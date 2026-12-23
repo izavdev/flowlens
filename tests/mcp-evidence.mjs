@@ -1,3 +1,4 @@
+import { reviewChanges } from "../dist/core/flowlens.mjs";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -38,6 +39,73 @@ async function session(dir, run) {
 }
 
 try {
+  await session(root, async query => {
+    const diff = (args, error) => query(args, error, "revision_diff");
+    const flow = body => ({ source: "flowchart LR\n" + body });
+    const before = flow("A --> B");
+    const after = flow("A\nB --> C");
+    const pair = { before, after, start: "A", target: "B" };
+    const route = { from: "A", to: "B" };
+    for (const revision of [after, flow("A --> C --> B"), flow("A --> B\n???")]) {
+      const core = reviewChanges({ text: before.source }, { text: revision.source }, route,
+        { requiredRoutes: [route] });
+      assert.ok(core.ok);
+      const result = await diff({ ...pair, after: revision });
+      assert.equal(result.warnings.after, core.right.warnings.length);
+      assert.equal(result.changes, [...core.nodes, ...core.edges].filter(e => e.status !== "unchanged").length);
+      for (const side of ["before", "after"]) {
+        const evidence = result.items.filter(i => i.type === "step" && i.revision === side);
+        assert.deepEqual(evidence.map(i => i.edgeId), core.paths[side].edgeIds ?? []);
+      }
+    }
+    const chain = await diff({ before: flow("A --> B --> C --> D"), after: flow("A\nB\nC\nD"), start: "A" });
+    assert.deepEqual(chain.items.filter(i => i.type === "route").map(i => i.target), ["B", "C", "D"]);
+    assert.equal(chain.items.filter(i => i.type === "step").length, 3);
+    const same = await diff({ ...pair, after: before });
+    assert.equal(same.sameSource, true);
+    assert.equal(same.changes, 0);
+    const formatting = await diff({ ...pair, after: flow("\n  A --> B") });
+    assert.equal(formatting.sameSource, false);
+    assert.equal(formatting.changes, 0);
+    assert.deepEqual(formatting.items.slice(1).map(i => i.sourceRef.startLine), [2, 3]);
+    const lost = await diff(pair);
+    assert.equal(lost.items[0].status, "lost");
+    assert.equal(lost.items[1].revision, "before");
+    assert.equal(lost.items[1].sourceRef.startLine, 2);
+    assert.equal(lost.changes, 3);
+    const gained = await diff({ before: after, after: before, start: "A" });
+    assert.equal(gained.items[0].status, "gained");
+    assert.equal(gained.items[1].revision, "after");
+    const missing = await diff({ ...pair, after: flow("A") });
+    assert.equal(missing.items[0].status, "missing-endpoint");
+    const bypass = await diff({ ...pair, after: flow("A --> C --> B"), maxItems: 1, maxBytes: 1024 });
+    assert.equal(bypass.items[0].status, "preserved");
+    let page = bypass;
+    const items = [];
+    while (page.next) {
+      assert.ok(page.next.before.ref && page.next.after.ref);
+      page = await diff(page.next);
+      items.push(...page.items);
+    }
+    assert.deepEqual(items.filter(i => i.type === "step").map(i => [i.revision, i.to]),
+      [["before", "B"], ["after", "C"], ["after", "B"]]);
+    const parallel = await diff({ ...pair, before: flow("A -->|one| B\nA -->|two| B"),
+      after: flow("A -->|three| B\nA -->|four| B") });
+    assert.equal(parallel.ambiguities, 1);
+    assert.equal(parallel.items.filter(i => i.status === "removed").length, 2);
+    assert.equal(parallel.items.filter(i => i.status === "added").length, 2);
+    const partial = await diff({ ...pair, after: flow("A\nB\n??? PRIVATE_SENTINEL") });
+    assert.equal(partial.coverage, "incomplete");
+    assert.equal(partial.items[0].line, 4);
+    assert.equal(partial.items[1].status, "incomplete");
+    await diff({ ...pair, after: { source: "erDiagram\nPRIVATE_SENTINEL" } }, "AFTER_IMPORT_FAILED");
+    await diff({ ...pair, before: flow("") }, "BEFORE_IMPORT_FAILED");
+    await diff({ ...pair, after: { source: "sequenceDiagram\nA->>B: hello" } }, "INCOMPATIBLE_DIAGRAM_KIND");
+    write("revision.mmd", before.source);
+    const pinned = await diff({ ...pair, before: { path: "revision.mmd" }, maxItems: 1 });
+    write("revision.mmd", after.source);
+    await diff(pinned.next, "BEFORE_STALE_REFERENCE");
+  });
   await session(root, async (query, client, graph) => {
     const path = "impact.flowlens.json";
     const route = "Checkout --> Pay --> Billing";
