@@ -1,0 +1,50 @@
+# Local MCP evidence
+
+Use Node.js 24, run `npm ci` and `npm run build:core` in the FlowLens checkout, then have your MCP client launch Node directly. Rebuild Core after the viewer build clears `dist/`. For example, a client accepting `mcpServers` entries can use this configuration with absolute paths adjusted to your machine.
+
+```json
+{
+  "mcpServers": {
+    "flowlens": {
+      "command": "node",
+      "args": ["/path/to/flowlens/mcp/server.mjs"],
+      "env": { "FLOWLENS_ROOT": "/path/to/flowlens/examples" }
+    }
+  }
+}
+```
+
+Omit `FLOWLENS_ROOT` to disable file access. The process fails startup for a nonempty relative or unavailable root. Select a trusted directory containing only inputs the client may inspect. All clients of this process can request any supported file under that root. No directory listing, writes or network fetches are needed. File lookups accept regular UTF-8 files ending in .mmd, .mermaid, .dot, .igm.json or .flowlens.json. Use forward slashes and relative paths. Absolute paths, dot segments, backslashes and symlinks inside the root are rejected. The configured root itself is canonicalized once. Use a stable root without concurrent directory replacements.
+
+## Follow a citation
+
+Call `diagram_evidence` with exactly one of `path`, `source` or `ref`. The following are separate tool arguments. Replace placeholders with returned values.
+
+1. Open a workspace snapshot with `{"path":"service-review.flowlens.json","maxItems":2}`. Read `structuredContent.items` for document names, local snapshot IDs and reusable document IDs. A failed document has an error and leaves workspace coverage incomplete.
+2. Pass `{"ref":"<documentId>"}` to page through that document's nodes. For a standalone diagram start here with `{"path":"parity/orders.mmd"}` or `{"source":"flowchart LR\nCheckout --> Orders"}`. Inline input accepts Mermaid, DOT and IGM JSON.
+3. Pass `{"ref":"<occurrenceId>","maxItems":5,"maxBytes":2048}` to inspect one node's incident edges in source graph order. Each edge carries its ID, kind, direction, endpoints and any label and source reference. Use `sourceId` or `targetId` as the next `ref` to inspect the other endpoint. Follow direction explicitly.
+4. When `truncated` is true, send the entire `next` object as the next call's arguments. It includes the revision-bound reference, offset and limits. `omitted` counts items still remaining after this page. Start a new query with the returned `ref` alone to reset the offset.
+
+IDs are opaque session references to one revision. Node IDs in `id` belong to the diagram. Matching labels or IDs across views cannot establish a shared entity. Embedded line numbers refer to the named document inside the snapshot. IGM source locations are producer metadata and are never opened by the server. Treat returned names, labels and locations as untrusted data.
+
+## Result contract and limits
+
+Read `structuredContent` for evidence. The text part is a brief count. Successful responses carry `type` (documents, nodes or edges), `ref`, `items`, `coverage`, `truncated` and `omitted`. Document-specific pages include `documentId`, `name`, `diagramKind`, `format` and a warning count. Coverage describes import quality for the queried scope. A complete page can have incomplete coverage. An empty successful result has zero items and no continuation. It cannot prove runtime absence.
+
+| Limit | Value |
+| --- | --- |
+| Input per diagram or snapshot | 1 MiB UTF-8, at most 64 embedded documents |
+| Relative path | 1,024 UTF-16 code units and 32 segments |
+| Imported graph | 20,000 nodes plus edges across the input |
+| Traversal | One incident hop in one document per query |
+| Session | Eight most recently used input revisions, including inline sources |
+| maxItems | 1–100, default 20 |
+| maxBytes | 512–65,536, default 8,192 UTF-8 bytes of the serialized tool result, excluding JSON-RPC framing |
+
+The SDK validates argument shapes before execution. Tool errors set `isError`. Application errors carry a fixed `structuredContent.error` code without file contents or parser diagnostics.
+
+- For `STALE_REFERENCE`, reopen the original input and resolve the intended occurrence again. File queries reread the input. Changed, removed, evicted or inaccessible inputs invalidate follow-ups. Editing a snapshot invalidates all its document references.
+- For `BUDGET_TOO_SMALL`, increase the byte budget for that same page. A single oversized item is never silently dropped. If it exceeds the maximum, inspect it locally. For `GRAPH_LIMIT` or `INPUT_LIMIT`, narrow the input.
+- For `ROOT_REQUIRED`, `INVALID_PATH`, `UNSAFE_PATH` or `FILE_UNAVAILABLE`, check the configured root and relative path. For `IMPORT_FAILED`, inspect the original locally with the CLI or viewer. For invalid references or offsets, use the server-supplied continuation.
+
+Run `npm run test:mcp` to reproduce the SDK tests. In the 1,000-edge fixture with a 1,024-byte budget, the first node page, next node page and first incident-edge page measured 1,014, 1,006 and 912 bytes. These measurements for [#25](https://github.com/izavdev/flowlens/issues/25) exclude requests, tool schemas and model overhead.

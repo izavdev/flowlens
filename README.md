@@ -222,7 +222,7 @@ Use [flowlens-explore](.agents/skills/flowlens-explore/SKILL.md) to answer a foc
 
 > $flowlens-explore In examples/parity/orders.mmd, can Checkout still reach Audit if Queue is removed? Cite the route and source lines.
 
-The skill checks available MCP tools first. With only `graph_summary`, it can use the CLI for flowchart routes and a trusted local Core bundle for workspace identities or in-memory removal checks. It reports gaps when those capabilities are unavailable.
+The skill checks available MCP tools first. It can follow `diagram_evidence` references for individual nodes and edges, use the CLI for flowchart routes and use trusted local Core for workspace identities or removal checks. It reports gaps when those capabilities are unavailable.
 
 All five skills work without MCP. For a preview of setup or authoring changes, ask for a plan only.
 
@@ -331,6 +331,8 @@ From a checkout with Node.js 24, run `npm ci` and `npm run build:core`.
 Configure your MCP client to launch `node` with the absolute path to
 `mcp/server.mjs` as its only argument. Rebuild the core after changing it
 or running the viewer build, which clears `dist/`.
+
+Use [diagram_evidence](docs/mcp.md) to page through documents, nodes and typed edges without resending the source. Set `FLOWLENS_ROOT` to an absolute directory to enable read-only diagram and workspace file access. Without it, only inline inputs and their references are available.
 
 The read-only `graph_summary` tool accepts inline diagram text such as
 `{"source":"flowchart LR\nA --> B"}` and returns the format and counts of
