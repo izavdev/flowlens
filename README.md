@@ -218,7 +218,13 @@ Use [flowlens-audit](.agents/skills/flowlens-audit/SKILL.md) to assess existing 
 
 > $flowlens-audit Which diagrams cover order delivery? Check legacy names, workspace decisions and gaps in our path mapping without editing files.
 
-All four skills work without MCP and report when CLI validation is unavailable. For a preview of setup or authoring changes, ask for a plan only.
+Use [flowlens-explore](.agents/skills/flowlens-explore/SKILL.md) to answer a focused question with diagram evidence.
+
+> $flowlens-explore In examples/parity/orders.mmd, can Checkout still reach Audit if Queue is removed? Cite the route and source lines.
+
+The skill checks available MCP tools first. With only `graph_summary`, it can use the CLI for flowchart routes and a trusted local Core bundle for workspace identities or in-memory removal checks. It reports gaps when those capabilities are unavailable.
+
+All five skills work without MCP. For a preview of setup or authoring changes, ask for a plan only.
 
 ## What parses
 
