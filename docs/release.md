@@ -1,6 +1,6 @@
 # Prepare a FlowLens release
 
-Publish standalone HTML and CLI files plus SHA256SUMS.txt as GitHub Release assets. Keep the Action in the tagged source and pin consumers to its full commit SHA. The npm package stays private. Application versions and the IGM schema version change independently.
+Publish standalone HTML, CLI and MCP archive plus SHA256SUMS.txt as GitHub Release assets. Keep the Action in the tagged source and pin consumers to its full commit SHA. The npm package stays private. Application versions and the IGM schema version change independently.
 
 ## Build and verify
 
@@ -13,7 +13,7 @@ npx playwright install chromium
 npm run release:prepare
 ```
 
-Alternatively, with Google Chrome installed, skip the browser download and run `PLAYWRIGHT_CHANNEL=chrome npm run release:prepare` on macOS or Linux. The command runs unit and parity tests, both TypeScript checks, production build and the offline browser suite. After the viewer build replaces dist, the command rebuilds the core and CLI and rechecks the Action and CLI. It packages both files, verifies the packaged CLI against the [sample PR](../examples/review/README.md) and calculates SHA-256 checksums under dist/release. Temporary Git fixtures are isolated. No release is published.
+Alternatively, with Google Chrome installed, skip the browser download and run `PLAYWRIGHT_CHANNEL=chrome npm run release:prepare` on macOS or Linux. The command runs unit and parity tests, both TypeScript checks, production build and the offline browser suite. After the viewer build replaces dist, the command rebuilds the core and CLI and rechecks the Action and CLI. It [tests the packed MCP server offline](mcp-install.md), verifies the packaged CLI against the [sample PR](../examples/review/README.md) and calculates SHA-256 checksums under dist/release. Temporary Git fixtures are isolated. No release is published.
 
 ```sh
 (cd dist/release && shasum -a 256 -c SHA256SUMS.txt)
@@ -25,9 +25,10 @@ On Linux use `sha256sum` in place of `shasum -a 256`. Compare the packaged HTML 
 
 - [ ] Review the public diff, notices and dependency audit. Scan the intended release history for secrets.
 - [ ] Have a developer follow the README with their own sanitized graph. Record any setup or tracing issues.
+- [ ] Ask an independent reviewer to run the [MCP walkthrough](mcp-install.md). Record client/version, first setup issue, whether they followed next and the evidence they cited.
 - [ ] Confirm the release commit passed the checks above and matches the intended GitHub branch. Ensure the tag is unused.
-- [ ] Create a GitHub release draft targeting that exact commit. Use the version prefixed with v, the matching notes and the three files from dist/release. GitHub supplies the source archives.
-- [ ] Review the draft and assets before publishing. Download the published files, verify both digests and repeat the Checkout comparison offline. Verify blocked and fixed CLI results using the downloaded file.
+- [ ] Create a GitHub release draft targeting that exact commit. Use the version prefixed with v, the matching notes and the four files from dist/release. GitHub supplies the source archives.
+- [ ] Review the draft and assets before publishing. Download the published files, verify all three digests and repeat the Checkout comparison offline. Verify blocked and fixed CLI results using the downloaded file.
 - [ ] If hosting the optional demo, deploy only dist/index.html and check that the hosted page and release artifact have identical bytes.
 
 

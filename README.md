@@ -327,6 +327,8 @@ Markdown escapes diagram text and includes review notes. Review the report befor
 
 ## Run the local MCP server
 
+[Run the packed server offline with npx](docs/mcp-install.md) and replay a service removal review with measured context costs.
+
 From a checkout with Node.js 24, run `npm ci` and `npm run build:core`.
 Configure your MCP client to launch `node` with the absolute path to
 `mcp/server.mjs` as its only argument. Rebuild the core after changing it

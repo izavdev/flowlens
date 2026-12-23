@@ -29,9 +29,9 @@ await writeFile(binary, cli, { mode: 0o755 });
 assert.equal(execFileSync(process.execPath, [binary, "--version"], { encoding: "utf8" }).trim(), version);
 execFileSync(process.execPath, ["scripts/demo-review.mjs", binary], { stdio: "inherit" });
 const checksums = [];
-for (const name of [file, executable]) {
+for (const name of [file, executable, `flowlens-mcp-${version}.tgz`]) {
   const digest = createHash("sha256").update(await readFile(join(dir, name))).digest("hex");
   checksums.push(digest + "  " + name);
 }
 await writeFile(join(dir, "SHA256SUMS.txt"), checksums.join("\n") + "\n");
-console.log(`Verified release files in ${dir}: ${file}, ${executable}, SHA256SUMS.txt`);
+console.log(`Verified release files in ${dir}: ${file}, ${executable}, flowlens-mcp-${version}.tgz, SHA256SUMS.txt`);
