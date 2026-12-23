@@ -1,0 +1,4 @@
+interface:
+  display_name: "Author FlowLens diagrams"
+  short_description: "Update architecture views for a feature or code diff"
+  default_prompt: "Use $flowlens-author to review my changes, update affected diagrams and explain which views can stay unchanged."
