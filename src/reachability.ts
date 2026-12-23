@@ -176,3 +176,22 @@ export function queryGraph(doc: GraphDocument, mode: QueryMode, start: string,
   if (closing) steps.push(closing);
   return { status: "found", steps };
 }
+
+/** Exclusion only removes routes, so a disconnected baseline needs no second walk. */
+export function removalImpact(doc: GraphDocument, removed: ReadonlySet<string>,
+  start: string, target: string, maxDepth: number) {
+  const before = queryGraph(doc, "path", start, maxDepth, target);
+  if (!before) return { status: "missing-endpoint" } as const;
+  if (removed.has(start) || removed.has(target)) return { status: "endpoint-removed" } as const;
+  if (before.status !== "found") {
+    return { status: before.status === "depth-limit" ? "depth-limit" : "already-disconnected" } as const;
+  }
+  const remaining = {
+    ...doc,
+    nodes: doc.nodes.filter(n => !removed.has(n.id)),
+    edges: doc.edges.filter(e => !removed.has(e.source) && !removed.has(e.target)),
+  };
+  const after = queryGraph(remaining, "path", start, maxDepth, target)!;
+  const status = after.status === "found" ? "preserved" : after.status === "no-path" ? "lost" : "depth-limit";
+  return { status, before: before.steps, after: after.steps } as const;
+}

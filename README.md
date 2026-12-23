@@ -222,7 +222,7 @@ Use [flowlens-explore](.agents/skills/flowlens-explore/SKILL.md) to answer a foc
 
 > $flowlens-explore In examples/parity/orders.mmd, can Checkout still reach Audit if Queue is removed? Cite the route and source lines.
 
-The skill checks available MCP tools first. It can resolve names with `workspace_search`, follow `diagram_evidence` references for individual nodes and edges, trace routes with `graph_query` and use trusted local Core for workspace identities or removal checks. It reports gaps when those capabilities are unavailable.
+The skill checks available MCP tools first. It can resolve names with `workspace_search`, follow `diagram_evidence` references for individual nodes and edges, trace routes with `graph_query` and compare routes with [removal_impact](docs/mcp.md#check-removal-impact). It reports gaps when those capabilities are unavailable.
 
 All five skills work without MCP. For a preview of setup or authoring changes, ask for a plan only.
 

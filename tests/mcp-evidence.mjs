@@ -38,6 +38,55 @@ async function session(dir, run) {
 }
 
 try {
+  await session(root, async (query, client, graph) => {
+    const path = "impact.flowlens.json";
+    const route = "Checkout --> Pay --> Billing";
+    const documents = [route, route + "\nCheckout --> Proxy --> Billing", "Checkout --> Pay\nBilling",
+      route, route, route, "Checkout --> Pay", null].map((body, i) => ({
+      id: "doc-" + (i + 1), name: i + ".mmd", source: body ? "flowchart LR\n" + body : "erDiagram",
+    }));
+    const pay = (i, label = "Pay") => ["doc-" + i, "Pay", "node", label, "flow"];
+    const matching = [
+      { type: "confirm", left: pay(1), right: pay(2) },
+      { type: "confirm", left: pay(2), right: pay(3) },
+      { type: "reject", left: pay(1), right: pay(4) },
+      { type: "confirm", left: pay(1), right: pay(6, "Old") },
+      { type: "confirm", left: pay(1), right: pay(7) },
+    ];
+    const data = JSON.stringify({ schemaVersion: "1.1", name: "Sales", id: "sales",
+      nextDocumentNumber: 9, documents, matching });
+    write(path, data);
+    const hits = await query({ path, query: "Pay" }, undefined, "workspace_search");
+    const ref = hits.items.find(item => item.workspaceDocumentId === "doc-1").occurrenceId;
+    const impact = (args, error) => query(args, error, "removal_impact");
+    const endpoints = { start: "Checkout", target: "Billing" };
+    await impact({ ref: hits.ref, ...endpoints }, "OCCURRENCE_REQUIRED");
+    let page = await impact({ ref, ...endpoints, maxItems: 3 });
+    assert.equal(page.coverage, "incomplete");
+    assert.equal(page.staleDecisions, 1);
+    assert.equal(page.affectedDocuments, 4);
+    const rows = [...page.items];
+    while (page.next) {
+      page = await impact(page.next);
+      rows.push(...page.items);
+    }
+    assert.deepEqual(rows.filter(r => r.type === "confirmation").map(r => r.decisionIndex), [0, 1, 4]);
+    const docs = rows.filter(r => r.type === "document");
+    assert.deepEqual(docs.map(r => [r.workspaceDocumentId, r.status]), [
+      ["doc-1", "lost"], ["doc-2", "preserved"], ["doc-3", "already-disconnected"],
+      ["doc-7", "missing-endpoint"], ["doc-8", "import-failed"],
+    ]);
+    const steps = rows.filter(r => r.type === "step");
+    assert.deepEqual(steps.filter(r => r.documentId === docs[0].documentId).map(r => r.to), ["Pay", "Billing"]);
+    assert.deepEqual(steps.filter(r => r.phase === "after").map(r => r.to), ["Proxy", "Billing"]);
+    assert.equal(steps.at(-1).sourceRef.startLine, 3);
+    const original = await graph({ ref: docs[0].documentId, mode: "path", ...endpoints });
+    assert.equal(original.items[0].to, "Pay");
+    assert.equal(readFileSync(join(root, path), "utf8"), data);
+    const partial = await query({ source: "flowchart LR\n" + route + "\n???" });
+    const check = await impact({ ...endpoints, ref: partial.items.find(n => n.id === "Pay").occurrenceId });
+    assert.equal(check.items[0].status, "incomplete");
+  });
   await session("", async query => {
     await query({ path: "diagram.mmd" }, "ROOT_REQUIRED");
     await query({}, "INVALID_INPUT");

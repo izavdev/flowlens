@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { parseSource } from "./parse-source";
-import { queryGraph, pathChanges, traverse, witness } from "./reachability";
+import { removalImpact, queryGraph, pathChanges, traverse, witness } from "./reachability";
 
 function flow(body: string) {
   const { doc, warnings } = parseSource("flowchart LR\n" + body);
@@ -45,3 +45,13 @@ assert.equal(queryGraph(diamond, "downstream", "D", 1)?.steps.length, 0);
 assert.throws(() => queryGraph(diamond, "cycle", "A", 0), RangeError);
 assert.equal(queryGraph(diamond, "path", "Missing", 4, "A"), null);
 console.log("  ok - bounded query witnesses, depth limits and directed cycles");
+
+const detour = flow("A --> B --> D\nA --> X --> Y --> D");
+const exclude = (ids: string[], depth = 8) => removalImpact(detour, new Set(ids), "A", "D", depth);
+assert.equal(exclude(["B"], 1).status, "depth-limit");
+assert.equal(exclude(["B"], 2).status, "depth-limit");
+assert.equal(exclude(["B", "Y"]).status, "lost");
+assert.equal(exclude(["A"]).status, "endpoint-removed");
+assert.equal(removalImpact(detour, new Set(["B"]), "A", "Z", 8).status, "missing-endpoint");
+assert.equal(exclude(["B"]).status, "preserved");
+assert.equal(queryGraph(detour, "path", "A", 8, "D")?.steps[0].to, "B");
