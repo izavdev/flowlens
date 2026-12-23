@@ -44,6 +44,14 @@ try {
   write("flowlens.paths.json", JSON.stringify(rules));
   const base = commit();
   assert.equal(resolvePaths(repo, absent, base).coverage, "unknown");
+  write("README.md", "usage");
+  const docs = summary({ BASE: base, HEAD: commit() }, repo);
+  assert.match(docs, /0 mapped, 1 excluded, 0 unmapped/);
+  assert.match(docs, /Confirm the exclusion reasons/);
+  assert.doesNotMatch(docs, /review unmapped paths|check mapped changes/i);
+  const unavailable = summary({ BASE: base, HEAD: "missing" }, repo);
+  assert.match(unavailable, /retry path selection/);
+  assert.doesNotMatch(unavailable, /review unmapped paths/i);
   git("mv", "src/shared/a.ts", "unmapped.ts");
   git("rm", "src/b.ts");
   write("README.md", "instructions");
@@ -58,6 +66,8 @@ try {
   assert.deepEqual(result.files[2].targets.map(t => t.view), ["api.mmd", "ui.mmd"]);
   const report = summary({ BASE: base, HEAD: head }, repo);
   assert.match(report, /2 mapped, 1 excluded, 1 unmapped/);
+  assert.match(report, /Review unmapped paths separately/);
+  assert.match(report, /Check mapped changes/);
   assert.match(report, /Outside this view/);
   assert.match(report, /base rules retained/);
 

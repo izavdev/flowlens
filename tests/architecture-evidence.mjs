@@ -62,6 +62,8 @@ try {
   const code = review(base, commit("mcp/server.mjs"), "passed");
   assert.match(code, /Mapped · `mcp\/server.mjs` · MCP in/);
   assert.match(code, /0 graph changes/);
+  assert.match(code, /Check mapped changes/);
+  assert.doesNotMatch(code, /review unmapped paths/i);
   assert.equal(code.match(/ · reachable/g)?.length, 4);
 
   write(view, source + "  CLI --> Extra\n");
