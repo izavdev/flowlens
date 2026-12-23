@@ -1,0 +1,4 @@
+interface:
+  display_name: "Review FlowLens architecture impact"
+  short_description: "Review PRs for route changes and missing evidence"
+  default_prompt: "Use $flowlens-review to assess this PR against the base architecture rules and return a concise advisory report."
