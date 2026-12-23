@@ -200,11 +200,17 @@ Use workspace export for all source files. PNG export saves a picture only.
 
 [Start with an existing repository, design a new system or update diagrams in a PR](docs/diagram-authoring.md). The guide covers shared IDs, workspace decisions and a worked example of adding a delivery step.
 
-For agent-assisted setup, copy the [flowlens-init skill](.agents/skills/flowlens-init/SKILL.md) directory, including `agents/`, into `.agents/skills/` in the target repository. In a Codex session that has discovered the skill, try:
+Copy the skill directories you need, including their `agents/` folders, into `.agents/skills/` in the target repository. Start a Codex session that has discovered the skills.
+
+Use [flowlens-init](.agents/skills/flowlens-init/SKILL.md) to adopt existing diagrams or document a first proposed view.
 
 > $flowlens-init Prepare this repository for FlowLens. Start with how orders reach the delivery queue.
 
-The skill looks for existing diagrams and indexes before writing. On a new project it documents a proposed view. On an existing project it links the relevant view and records evidence and gaps. You can ask for a plan only to preview the changes. The skill works without MCP and reports when CLI validation is unavailable.
+Use [flowlens-author](.agents/skills/flowlens-author/SKILL.md) for subsequent changes. It checks the affected contracts, preserves entity IDs and explains when a view can stay unchanged or needs more evidence.
+
+> $flowlens-author Review my diff for the new Dispatch hop. Update the delivery route and check whether Checkout can still reach Queue.
+
+Ask for a plan only to preview changes. Both skills work without MCP and report when CLI validation is unavailable.
 
 ## What parses
 
