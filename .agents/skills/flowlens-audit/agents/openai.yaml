@@ -1,0 +1,4 @@
+interface:
+  display_name: "Audit FlowLens documentation"
+  short_description: "Find coverage gaps and stale architecture evidence"
+  default_prompt: "Use $flowlens-audit to assess existing diagrams and recommend the smallest improvements for critical routes without editing files."

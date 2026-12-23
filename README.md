@@ -214,7 +214,11 @@ Use [flowlens-review](.agents/skills/flowlens-review/SKILL.md) for a read-only A
 
 > $flowlens-review Compare this PR with its base. Does Checkout still reach Queue, and did the intermediate route change?
 
-All three skills work without MCP and report when CLI validation is unavailable. For a preview of setup or authoring changes, ask for a plan only.
+Use [flowlens-audit](.agents/skills/flowlens-audit/SKILL.md) to assess existing documentation across diagrams and workspace exports. The read-only report separates verified gaps from possible identity conflicts and prioritizes small repairs.
+
+> $flowlens-audit Which diagrams cover order delivery? Check legacy names, workspace decisions and gaps in our path mapping without editing files.
+
+All four skills work without MCP and report when CLI validation is unavailable. For a preview of setup or authoring changes, ask for a plan only.
 
 ## What parses
 
