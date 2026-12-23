@@ -1,5 +1,6 @@
+import { InputError, readBlob } from "./git-blob.mjs";
 import { annotation, checkReport } from "./ci-checks.mjs";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { appendFileSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,15 +9,6 @@ import { render } from "../cli/report.mjs";
 
 const env = process.env;
 const cli = fileURLToPath(new URL("../dist/cli/flowlens.mjs", import.meta.url));
-const limit = 4 * 1024 * 1024;
-
-class InputError extends Error {
-  constructor(message, file, line) {
-    super(message);
-    this.file = file;
-    this.line = line;
-  }
-}
 
 function checkout() {
   const root = realpathSync(env.GITHUB_WORKSPACE);
@@ -24,33 +16,6 @@ function checkout() {
   const path = relative(root, repo);
   if (path === ".." || path.startsWith(".." + sep)) throw new InputError("Checkout outside workspace.");
   return repo;
-}
-
-function readBlob(repo, sha, path, role) {
-  if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(sha ?? "")) {
-    throw new InputError("Expected a full commit SHA for " + role + ".");
-  }
-  if (!path || /[\\\x00-\x1f]/.test(path) || path.split("/").some(p => !p || p === "." || p === "..")) {
-    throw new InputError("Invalid repository path for " + role + ".");
-  }
-  function git(...args) {
-    return execFileSync("git", ["--literal-pathspecs", ...args], {
-      cwd: repo, stdio: ["ignore", "pipe", "pipe"], maxBuffer: limit, timeout: 15000,
-    });
-  }
-  // Never dereference symlinks or execute a checkout filter on diagram data.
-  let entry;
-  try {
-    entry = git("ls-tree", "-z", sha + "^{commit}", "--", path).toString();
-  } catch {
-    throw new InputError("Cannot read " + role + " revision. Fetch both commits.");
-  }
-  const match = /^100(?:644|755) blob ([a-f0-9]+)\t/.exec(entry);
-  if (!match || entry.slice(match[0].length) !== path + "\0") {
-    throw new InputError("Missing file or unsupported file type for " + role + ".");
-  }
-  if (Number(git("cat-file", "-s", match[1])) > limit) throw new InputError("File exceeds 4 MiB for " + role + ".");
-  return git("cat-file", "blob", match[1]);
 }
 
 function compare() {

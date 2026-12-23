@@ -34,7 +34,7 @@ Follow the existing index format. Include the question, relative link, scope and
 
 - Choose context (L0) for boundaries, components (L1) for a route, a sequence or state view (L2) for ordering or transitions. Use implementation detail (L3) only if a code link cannot answer the question. Skip empty levels. Add a separate view only for a distinct question.
 - Reuse stable IDs across views, e.g. Orders[Orders API] in a flowchart and participant Orders as Orders API in a sequence. Keep distinct namesakes separate. Suggest manual Entity Matching for verified equivalents. Label or type changes can invalidate existing decisions.
-- For a verified slice, offer an optional mapping from source paths to component IDs and the view in the handoff. Use a supported repository mapping format only if present and requested. Until FlowLens issue #24 defines one, a human-readable suggestion suffices. Never infer identity or complete coverage from a path. Leave CI, dependencies and repository policy alone unless explicitly requested.
+- For a verified slice, offer an optional mapping from source paths to component IDs and the view in the handoff. When requested, use the repository convention or an optional root flowlens.paths.json with version 1 and a mappings array. Each mapping needs paths (relative globs), component (existing node ID), view (relative source file) and scope (brief note). Keep unrelated paths unmapped. Require an explicit reason for each exclusion. Never infer identity or complete coverage from a path. Leave CI, dependencies and repository policy alone unless explicitly requested.
 
 ## Verify and hand off
 

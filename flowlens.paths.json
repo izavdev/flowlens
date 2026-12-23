@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "mappings": [
+    {
+      "paths": ["src/main.ts"],
+      "component": "Viewer",
+      "view": "docs/architecture/overview.mmd",
+      "scope": "Browser trace entry point"
+    },
+    {
+      "paths": ["cli/**", "scripts/build-cli.mjs"],
+      "component": "CLI",
+      "view": "docs/architecture/overview.mmd",
+      "scope": "CLI analysis and review"
+    },
+    {
+      "paths": ["mcp/**"],
+      "component": "MCP",
+      "view": "docs/architecture/overview.mmd",
+      "scope": "Local server calls into Core"
+    },
+    {
+      "paths": ["src/core.ts", "src/source-analysis.ts", "src/graph-*.ts", "src/reachability.ts", "src/parse-source.ts", "scripts/build-core.mjs"],
+      "component": "Core",
+      "view": "docs/architecture/overview.mmd",
+      "scope": "Shared import, graph and route operations"
+    },
+    {
+      "paths": ["action.yml", "scripts/action.mjs", "scripts/git-blob.mjs", "scripts/architecture-*.mjs", ".github/workflows/architecture-evidence.yml", "docs/architecture/routes.json"],
+      "component": "GitHubAction",
+      "view": "docs/architecture/overview.mmd",
+      "scope": "Pull request review and evidence"
+    }
+  ],
+  "exclusions": [
+    {
+      "paths": ["README.md", "docs/architecture/README.md"],
+      "reason": "Navigation and usage guidance outside the runtime call diagram"
+    },
+    {
+      "paths": [".agents/skills/flowlens-*/SKILL.md", ".agents/skills/flowlens-*/agents/openai.yaml"],
+      "reason": "Agent instructions and discovery metadata outside the runtime call diagram"
+    }
+  ]
+}

@@ -1,20 +1,20 @@
-import { execFileSync } from "node:child_process";
+import { resolvePaths } from "./architecture-paths.mjs";
 import { appendFileSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 
 const rules = JSON.parse(readFileSync(new URL("../docs/architecture/routes.json", import.meta.url)));
 const view = "docs/architecture/overview.mmd";
 
-// Selection hints only. Never infer a code dependency from a filename.
-function component(path) {
-  if (path === view) return "Diagram";
-  if (path === "action.yml" || path === "scripts/action.mjs") return "GitHubAction";
-  if (path.startsWith("cli/") || path === "scripts/build-cli.mjs") return "CLI";
-  if (path.startsWith("mcp/")) return "MCP";
-  if (path === "src/main.ts") return "Viewer";
-  if (path.startsWith("src/") || path === "scripts/build-core.mjs") return "Core candidate";
-  return "Unmapped";
+function safe(value) {
+  const clean = value.replace(/[^a-zA-Z0-9_./ -]/g, "?");
+  return clean.slice(0, 160) + (clean.length > 160 ? "…" : "");
+}
+
+function describe(file) {
+  const path = "`" + safe(file.path) + "`";
+  if (file.status === "excluded") return `Excluded · ${path} · ${safe(file.reasons.join(", "))}`;
+  if (file.status === "unmapped") return `Unmapped · ${path}`;
+  const targets = file.targets.map(t => t.component + " in " + t.view + " - " + t.scope);
+  return `Mapped · ${path} · ${safe(targets.join(", "))}`;
 }
 
 export function summary({ BASE, HEAD, REPORT, CHECK_STATUS }, cwd) {
@@ -26,15 +26,17 @@ export function summary({ BASE, HEAD, REPORT, CHECK_STATUS }, cwd) {
     "### Changed paths · selection hints",
   ];
   try {
-    const paths = execFileSync("git", ["diff", "--no-renames", "--name-only", "-z", BASE, HEAD, "--"], {
-      cwd, encoding: "utf8", timeout: 15000, maxBuffer: 4 * 1024 * 1024,
-    }).split("\0").filter(Boolean);
-    lines.push("", `${paths.length} changed paths, ${paths.filter(p => component(p) === "Unmapped").length} unmapped.`, "");
-    for (const path of paths.slice(0, 20)) {
-      const safe = path.replace(/[^a-zA-Z0-9_./ -]/g, "?");
-      lines.push(`- ${component(path)} · \`${safe.slice(0, 160)}${safe.length > 160 ? "…" : ""}\``);
+    const { files, gaps, proposal, coverage } = resolvePaths(cwd, BASE, HEAD);
+    const count = status => files.filter(f => f.status === status).length;
+    lines.push("", `Path coverage · ${coverage}. ${count("mapped")} mapped, ${count("excluded")} excluded, ${count("unmapped")} unmapped.`, "");
+    if (proposal) {
+      lines.push("- Mapping change · base rules retained. " +
+        (proposal.length ? safe(proposal.join(", ")) : "Proposed references validated separately."));
     }
-    if (paths.length > 20) lines.push(`- ${paths.length - 20} more paths omitted`);
+    for (const gap of gaps.slice(0, 5)) lines.push("- Gap · " + safe(gap));
+    if (gaps.length > 5) lines.push(`- ${gaps.length - 5} more gaps omitted`);
+    for (const file of files.slice(0, 20)) lines.push("- " + describe(file));
+    if (files.length > 20) lines.push(`- ${files.length - 20} more paths omitted`);
   } catch {
     lines.push("", "Path coverage unknown. Could not compare revisions.");
   }
@@ -56,6 +58,6 @@ export function summary({ BASE, HEAD, REPORT, CHECK_STATUS }, cwd) {
   return lines.join("\n");
 }
 
-if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary(process.env, "source"));
 }
