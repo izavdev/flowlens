@@ -16,6 +16,8 @@ Answer the user's question in their language. Keep repository files, workspace d
 
 ## Ask the smallest graph question
 
+When available use `graph_query` with the selected occurrence as `ref`, or a path/document reference and explicit `start` ID. Use `mode` upstream or downstream for a discovery tree, path with a same-document `target` ID or `targetRef` for reachability, and cycle for a directed loop through the start. Check `coverage` and `status` before interpreting a result. For depth-limit increase maxDepth only if the question needs it. Follow `next` for missing pages. Neither an exhausted budget nor an unknown endpoint establishes absence.
+
 - **Callers or dependencies.** Start with one hop in the requested direction. Check the edge kind and whether it is directed. Expand only the branch needed to answer the question. A reply, inheritance edge and deployment link have different meanings.
 - **Reachability.** Request one witness with ordered nodes and edge IDs. Cite each hop's kind, label if relevant and available source span. Distinguish parallel edges. A structural path can cross mutually exclusive branches. It does not prove an executable sequence.
 - **Removal or bypass.** Establish the baseline route between surviving endpoints. Use a read-only exclusion query if available, removing the selected occurrence and only confirmed equivalents in each affected view. Check reachability again. Report a surviving witness, a newly lost route, an already disconnected pair, or an unknown result. A single shortest path through a component cannot prove it is required. Removing an endpoint makes that comparison inapplicable.

@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { graphInput, graphPage } from "./graph-query.mjs";
 import { searchInput, searchWorkspace } from "./search.mjs";
 import { configuredRoot, createResolver } from "./references.mjs";
 import { evidence, evidenceInput } from "./evidence.mjs";
@@ -24,6 +25,12 @@ server.registerTool("workspace_search", {
   inputSchema: searchInput,
   annotations: { readOnlyHint: true, openWorldHint: false },
 }, args => evidence(resolve, args, searchWorkspace));
+
+server.registerTool("graph_query", {
+  description: "Within one document, check reachability with a shortest path, explore upstream or downstream, or find a directed cycle through start. Pass an occurrenceId as ref or specify a start node ID. Check status, coverage and next.",
+  inputSchema: graphInput,
+  annotations: { readOnlyHint: true, openWorldHint: false },
+}, args => evidence(resolve, args, graphPage));
 
 // Parser errors can include fragments of the caller's input.
 server.server.onerror = () => console.error("FlowLens MCP: invalid message or transport error");

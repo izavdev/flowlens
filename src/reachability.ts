@@ -1,3 +1,4 @@
+import type { GraphDocument } from "./graph-model";
 import { indexGraph, type GraphIndex, type Direction, type GraphInput } from "./graph-index";
 export type { Direction } from "./graph-index";
 export type PathTree = Map<string, string>;
@@ -116,4 +117,62 @@ export function alternatives(graph: GraphIndex, first: Route, budget = 50000) {
     }
   }
   return { routes, truncated: false };
+}
+
+export type QueryMode = "path" | "upstream" | "downstream" | "cycle";
+export interface QueryStep {
+  edgeId: string;
+  from: string;
+  to: string;
+  depth: number;
+}
+
+/** A bounded BFS witness or a discovery tree. Only directed arcs can close cycles. */
+export function queryGraph(doc: GraphDocument, mode: QueryMode, start: string,
+  maxDepth: number, target?: string) {
+  if (!Number.isSafeInteger(maxDepth) || maxDepth < 1) throw new RangeError("Expected a positive depth");
+  const graph = indexGraph(mode === "cycle" ? { ...doc, edges: doc.edges.filter(e => e.directed) } : doc);
+  if (!graph.has(start) || (mode === "path" && (target === undefined || !graph.has(target)))) return null;
+  const direction = mode === "upstream" ? "up" : "down";
+  const { distances, via, parents } = walk(graph, start, direction, { maxDepth })!;
+  const steps: QueryStep[] = [];
+  let limited = false;
+  for (const [id, depth] of distances) {
+    if (depth === maxDepth && graph.neighbors(id, direction).some(edge => !distances.has(edge.to))) {
+      limited = true;
+      break;
+    }
+  }
+  if (mode === "upstream" || mode === "downstream") {
+    for (const [id, parent] of parents) {
+      const [from, to] = direction === "up" ? [id, parent] : [parent, id];
+      steps.push({ from, to, depth: distances.get(id)!, edgeId: via.get(id)! });
+    }
+    return { status: limited ? "depth-limit" : "complete", steps };
+  }
+
+  let destination = target;
+  let closing: QueryStep | undefined;
+  if (mode === "cycle") {
+    destination = undefined;
+    // Each incoming arc gives a potential last hop back to the requested start.
+    for (const arc of graph.neighbors(start, "up")) {
+      const depth = distances.get(arc.to);
+      if (depth === undefined) continue;
+      if (depth + 1 > maxDepth) limited = true;
+      else if (!closing || depth + 1 < closing.depth) {
+        destination = arc.to;
+        closing = { from: arc.to, to: start, edgeId: arc.id, depth: depth + 1 };
+      }
+    }
+  }
+  if (destination === undefined || !distances.has(destination)) {
+    return { status: limited ? "depth-limit" : mode === "cycle" ? "no-cycle" : "no-path", steps };
+  }
+  const route = witness(parents, destination, "down");
+  for (let i = 1; i < route.length; i++) {
+    steps.push({ from: route[i - 1], to: route[i], depth: i, edgeId: via.get(route[i])! });
+  }
+  if (closing) steps.push(closing);
+  return { status: "found", steps };
 }

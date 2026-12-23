@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { parseSource } from "./parse-source";
-import { pathChanges, traverse, witness } from "./reachability";
+import { queryGraph, pathChanges, traverse, witness } from "./reachability";
 
 function flow(body: string) {
   const { doc, warnings } = parseSource("flowchart LR\n" + body);
@@ -31,3 +31,17 @@ assert.deepEqual([...traverse(flow("A --- B"), "B", "down")!.keys()], ["A"]);
 assert.equal(traverse(flow("subgraph S\nA --> B\nend"), "S", "up"), null);
 assert.deepEqual(pathChanges(flow("A -->|x| B\nA -->|y| B"), flow("A -->|y| B\nA -->|x| B"), "A", "down").changes, []);
 console.log("  ok - independent traversal, cycles, alternative routes and shortest witnesses");
+
+const loop = flow("A --> B --> A\nA --> C --> D --> A");
+assert.deepEqual(queryGraph(loop, "cycle", "A", 3)?.steps.map(step => step.to), ["B", "A"]);
+assert.equal(queryGraph(loop, "cycle", "A", 1)?.status, "depth-limit");
+assert.equal(queryGraph(flow("A --> A"), "cycle", "A", 1)?.steps.length, 1);
+assert.equal(queryGraph(flow("A --- B"), "cycle", "A", 2)?.status, "no-cycle");
+assert.equal(queryGraph(flow("A --- B"), "path", "B", 1, "A")?.status, "found");
+assert.equal(queryGraph(diamond, "path", "A", 1, "D")?.status, "depth-limit");
+assert.deepEqual(queryGraph(diamond, "path", "A", 2, "D")?.steps.map(e => e.to), ["B", "D"]);
+assert.equal(queryGraph(diamond, "upstream", "D", 2)?.status, "complete");
+assert.equal(queryGraph(diamond, "downstream", "D", 1)?.steps.length, 0);
+assert.throws(() => queryGraph(diamond, "cycle", "A", 0), RangeError);
+assert.equal(queryGraph(diamond, "path", "Missing", 4, "A"), null);
+console.log("  ok - bounded query witnesses, depth limits and directed cycles");
