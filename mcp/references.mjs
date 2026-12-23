@@ -52,7 +52,7 @@ function parse(source, path) {
   if (!/\.flowlens\.json$/i.test(path ?? "")) {
     const result = importGraph(source, { fileName: path ?? "inline" });
     if (!result.ok) throw new QueryError("IMPORT_FAILED");
-    return { documents: [{ document: { name: path ?? "inline" }, result }] };
+    return { documents: [{ document: { name: path ?? "inline", source }, result }] };
   }
   const value = JSON.parse(source);
   if (value?.documents?.length > 64) throw new QueryError("INPUT_LIMIT");

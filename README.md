@@ -336,6 +336,8 @@ Use [diagram_evidence](docs/mcp.md) to page through documents, nodes and typed e
 
 Use [workspace_search](docs/mcp.md#find-an-entity) with `{"path":"service-review.flowlens.json","query":"Orders API"}` when the root points to `examples/`. Inspect the matching documents and confirmed links, then pass a selected occurrence ID to `diagram_evidence` for its incident edges.
 
+Use [revision_diff](docs/mcp.md#compare-revisions) to check whether a proposed diagram edit breaks a protected route or leaves a bypass.
+
 Use [graph_query](docs/mcp.md#trace-a-route) with `{"path":"parity/orders.mmd","mode":"path","start":"Checkout","target":"Billing"}` to get an ordered shortest path with source lines. Use a search occurrence as `ref` instead of supplying a path and start ID.
 
 The server reserves stdout for MCP messages and exits when stdin closes. Run `npm run test:mcp` to build the core and check the connection locally.

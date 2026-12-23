@@ -53,18 +53,18 @@ function select({ id, documents, entry, index, node }) {
 }
 
 // Include MCP content in the byte budget without sending the graph payload twice.
-export function evidence(resolve, args, selectPage = select) {
+export function evidence(resolve, args, selectPage = select, pinned = !!args.ref) {
   try {
     const { offset = 0, maxItems = 20, maxBytes = 8192 } = args;
-    if (offset && !args.ref) throw new QueryError("REFERENCE_REQUIRED");
-    const { info, rows, project, continuation } = selectPage(resolve(args), args);
+    if (offset && !pinned) throw new QueryError("REFERENCE_REQUIRED");
+    const { info, rows, project, continuation, references = { ref: info.ref } } = selectPage(resolve(args), args);
     if (offset > rows.length) throw new QueryError("INVALID_OFFSET");
     const items = [];
     function page() {
       const end = offset + items.length;
       const omitted = rows.length - end;
       const data = { ...info, items: items.slice(), omitted, truncated: omitted > 0 };
-      if (omitted) data.next = { ref: info.ref, ...continuation, offset: end, maxItems, maxBytes };
+      if (omitted) data.next = { ...references, ...continuation, offset: end, maxItems, maxBytes };
       return { content: [{ type: "text", text: `${items.length} ${info.type}, ${omitted} remaining (${info.coverage})` }], structuredContent: data };
     }
     let result;

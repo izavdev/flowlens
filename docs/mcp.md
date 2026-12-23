@@ -89,9 +89,25 @@ Follow `next` until exhausted. Group excluded occurrences and ordered before/aft
 - `missing-endpoint` and `endpoint-removed` prevent comparison. `depth-limit` leaves reachability undecided. Increase maxDepth if needed.
 - Import warnings make negative findings `incomplete`. Broken documents appear as `import-failed` even when their relevance is unknown. These gaps and stale decisions lower overall coverage. Coverage concerns the selected group and available evidence only.
 
+## Compare revisions
+
+Pass two compatible flowcharts to `revision_diff`. Each side takes exactly one path, inline source or document ref. For a protected route, copy the start and target IDs from the base policy. Repeat for each route. Use the CLI or Action for policy evaluation and exit status.
+
+```json
+{"before":{"source":"flowchart LR\nCheckout --> Pay --> Billing"},"after":{"source":"flowchart LR\nCheckout --> Backup --> Billing"},"start":"Checkout","target":"Billing"}
+```
+
+Expect `preserved`. Cite the before steps through Pay and the after steps through Backup. Replacing the after source with `flowchart LR\nCheckout\nBilling` gives `lost` with only the before witness. A missing endpoint prevents comparison. Other route outcomes are `gained`, `disconnected` in both revisions and `incomplete` for uncertain absence.
+
+Omit target for all downstream reachability changes. Each revision uses a full breadth-first walk within the input limits. Shared witness prefixes appear once per revision. Follow step rows backward by matching to and from IDs within that revision. Target filtering leaves the structural delta intact. Node and edge rows carry the relevant before and after fields and source references.
+
+Follow `next` to page through both pinned inputs. The response ref identifies the before document and afterRef identifies the after document. A changed file invalidates its reference. Input errors carry a BEFORE_ or AFTER_ prefix. Unsupported comparisons return an INCOMPATIBLE_ error.
+
+Report warning lines and ambiguous parallel edges even when the route survives or the CLI exits successfully. Zero changes means equal imported structure under Core comparison. Only sameSource checks equality of the supplied diagram text. Neither result establishes that repository code stayed unchanged.
+
 ## Result contract and limits
 
-Read `structuredContent` for evidence. The text part is a brief count. Successful responses carry `type` (documents, nodes, edges, occurrences, steps or impact), `ref`, `items`, `coverage`, `truncated` and `omitted`. Document-specific pages include `documentId`, `name`, `diagramKind`, `format` and a warning count. Coverage describes import quality for the queried scope. A complete page can have incomplete coverage. An empty successful result has zero items and no continuation. It cannot prove runtime absence.
+Read `structuredContent` for evidence. The text part is a brief count. Successful responses carry `type` (documents, nodes, edges, occurrences, steps, impact or revision), `ref`, `items`, `coverage`, `truncated` and `omitted`. Document-specific pages include `documentId`, `name`, `diagramKind`, `format` and a warning count. Coverage describes import quality for the queried scope. A complete page can have incomplete coverage. An empty successful result has zero items and no continuation. It cannot prove runtime absence.
 
 | Limit | Value |
 | --- | --- |
