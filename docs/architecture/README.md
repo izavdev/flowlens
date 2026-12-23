@@ -31,10 +31,52 @@ Open **Actions → Architecture evidence → Summary** on a pull request. The [w
 The base revision supplies the Action, CLI, [route rules](routes.json) and [scope reporter](../../scripts/architecture-evidence.mjs). On the PR that introduces the pilot, the base can only report the diagram comparison. The full report starts once the reporter and rules are on the base branch.
 
 - Read the CLI delta and warnings first. A route warning is advisory. Missing input or an incomplete import leaves coverage uncertain.
-- Review the changed paths against the call sites above. The reporter shows up to 20 paths, treats both sides of a rename separately and uses broad hints until [#24](https://github.com/izavdev/flowlens/issues/24). A source file may be unrelated to the indicated component.
+- Review the changed paths against the call sites above. The reporter shows up to 20 paths and uses the [repository mapping](../../flowlens.paths.json) from the base commit. Check the full JSON locally for omitted paths.
 - Verify source changes separately. A passing CLI result with zero diagram changes says nothing about whether a caller was updated. Record any agent judgment separately in the PR.
 
 The pilot checks reachability from the Action to the CLI and from the CLI to Core. A direct Action → Core bypass that loses the CLI route produces a warning. These checks cannot require a direct edge or prove which path executes.
+
+### Select views from a code diff
+
+Use the [local resolver](../../scripts/architecture-paths.mjs) with Node.js 24.21 or later. From the root of a trusted FlowLens checkout with dependencies installed, compare two fetched commits. Substitute the exact PR base and head for the example revisions.
+
+```sh
+npm run build:core
+node scripts/architecture-paths.mjs "$(git rev-parse main)" "$(git rev-parse HEAD)"
+```
+
+For another repository, run the built checkout's script by absolute path from the target repository root. The resolver reads committed regular files only, up to 4 MiB each. It ignores uncommitted edits. Exit 2 means it could not run. Inspect the JSON coverage even on exit 0.
+
+A brownfield repository can begin with one verified caller. Save this optional manifest as `flowlens.paths.json` in its root.
+
+```json
+{
+  "version": 1,
+  "mappings": [
+    {
+      "paths": ["mcp/**"],
+      "component": "MCP",
+      "view": "docs/architecture/overview.mmd",
+      "scope": "Local server calls into Core"
+    }
+  ],
+  "exclusions": [
+    { "paths": ["README.md"], "reason": "Installation instructions outside the call diagram" }
+  ]
+}
+```
+
+Use case-sensitive repository-relative paths with forward slashes. Use `*` within one segment and `**` for whole directory levels. Spell out dot directories such as `.agents`. Absolute paths, traversal, empty segments, duplicate pattern/target pairs and empty reasons are invalid. Use the exact node ID, including case.
+
+| Result | What to review |
+| --- | --- |
+| mapped | Check every matching component and view in declaration order. Editing a view selects its own entries. A mapping wins over exclusions. |
+| excluded | Read the reasons for leaving this path outside the modeled scope. In PR #33 this covers README and two agent instruction files. Executable skill scripts remain unclassified unless separately mapped. |
+| unmapped | Inspect manually. A gap can conceal a changed dependency. |
+
+Both sides of renames and deleted paths participate. A missing or invalid base manifest, unmatched files, missing IDs and unavailable or partially parsed views leave path coverage **unknown**. The resolver checks references at both revisions. **Classified** means every evaluated path has a disposition. It does not establish source parity. Only the overview runs through the pilot CLI comparison. Additional selected views require separate review.
+
+The manifest itself is reported separately. Proposed rules can neither clear gaps nor hide changes in their own PR. The JSON field `proposal` is absent for an unchanged manifest, empty for validated proposals and otherwise lists issues. After adding the manifest, compare against a later commit to exercise its selection policy.
 
 ### Pilot measurements for [#25](https://github.com/izavdev/flowlens/issues/25)
 
@@ -42,10 +84,10 @@ Run `npm run test:action` from the checkout. The fixtures use local Git commits 
 
 | Fixture | CLI status | UTF-8 bytes | Tokens |
 | --- | --- | ---: | ---: |
-| Missing base view | input-error | 681 | 174 |
-| Code change only | passed | 897 | 245 |
-| Added edge, routes preserved | passed | 1,102 | 315 |
-| Action bypasses CLI | warning | 1,189 | 339 |
-| Partial import | warning | 1,427 | 356 |
+| Missing base view | input-error | 832 | 213 |
+| Code change only | passed | 984 | 269 |
+| Added edge, routes preserved | passed | 1,238 | 351 |
+| Action bypasses CLI | warning | 1,325 | 371 |
+| Partial import | warning | 1,631 | 404 |
 
 After building the CLI and Core, use `FLOWLENS_MEASURE=1 node tests/architecture-evidence.mjs` to emit one JSON string per case in table order. Decode each string before counting. Commit IDs vary across runs. This measures the cost of reading a report once. It excludes agent prompts, tool calls and retries. Review actual PRs for missed changes and noisy hints before considering enforcement.

@@ -49,7 +49,10 @@ try {
   git("init", "-q");
   mkdirSync(join(repo, "docs/architecture"), { recursive: true });
   write(rules, readFileSync(rules));
-  const missing = commit(rules);
+  write("flowlens.paths.json", JSON.stringify({
+    version: 1, mappings: [{ paths: ["mcp/**"], component: "MCP", view, scope: "Import" }],
+  }));
+  const missing = commit(rules, "flowlens.paths.json");
   write(view, source);
   const base = commit(view);
   assert.match(review(missing, base, "input-error"), /routes unknown/);
@@ -57,7 +60,7 @@ try {
   mkdirSync(join(repo, "mcp"));
   write("mcp/server.mjs", "// changed caller");
   const code = review(base, commit("mcp/server.mjs"), "passed");
-  assert.match(code, /MCP · `mcp\/server.mjs`/);
+  assert.match(code, /Mapped · `mcp\/server.mjs` · MCP in/);
   assert.match(code, /0 graph changes/);
   assert.equal(code.match(/ · reachable/g)?.length, 4);
 
