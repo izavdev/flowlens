@@ -1,0 +1,51 @@
+name: Architecture evidence
+on: pull_request
+permissions:
+  contents: read
+
+jobs:
+  evidence:
+    name: FlowLens architecture (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - name: Check out trusted tooling
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: tools
+          persist-credentials: false
+      - name: Fetch the PR merge commit and both parents
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: tools/.nvmrc
+          package-manager-cache: false
+      - name: Compare the architecture view with the base CLI
+        uses: ./tools
+        id: review
+        continue-on-error: true
+        with:
+          repository: source
+          diagram: docs/architecture/overview.mmd
+          rules: ${{ hashFiles('tools/docs/architecture/routes.json') && 'docs/architecture/routes.json' || '' }}
+      - name: Summarize scope and gaps
+        if: ${{ !cancelled() }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          REPORT: ${{ steps.review.outputs.report }}
+          CHECK_STATUS: ${{ steps.review.outputs.status }}
+        run: |
+          if test -f tools/scripts/architecture-evidence.mjs; then
+            node tools/scripts/architecture-evidence.mjs
+          else
+            # The pilot cannot use a reporter introduced by the PR itself.
+            echo "Advisory · $BASE → $HEAD · CLI ${CHECK_STATUS:-unavailable}. Base reporter unavailable. Route coverage and source parity unknown." >> "$GITHUB_STEP_SUMMARY"
+          fi

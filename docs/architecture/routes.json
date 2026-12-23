@@ -1,0 +1,9 @@
+{
+  "newCycles": "warn",
+  "requiredRoutes": [
+    { "from": "Viewer", "to": "Core", "severity": "warn" },
+    { "from": "MCP", "to": "Core", "severity": "warn" },
+    { "from": "CLI", "to": "Core", "severity": "warn" },
+    { "from": "GitHubAction", "to": "CLI", "severity": "warn" }
+  ]
+}
