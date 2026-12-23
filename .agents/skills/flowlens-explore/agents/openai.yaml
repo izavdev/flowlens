@@ -1,0 +1,4 @@
+interface:
+  display_name: "Explore FlowLens architecture"
+  short_description: "Trace dependencies and verify routes with source evidence"
+  default_prompt: "Use $flowlens-explore to find a route between two components, check for a bypass and cite the supporting diagram lines."
