@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { resolve } from "node:path";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -7,14 +8,22 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 const args = ["mcp/server.mjs"];
 const client = new Client({ name: "flowlens-test", version: "1" });
 try {
-  await client.connect(new StdioClientTransport({ command: process.execPath, args }));
+  await client.connect(new StdioClientTransport({
+    command: process.execPath, args, env: { FLOWLENS_ROOT: resolve("examples") },
+  }));
   assert.equal(client.getServerVersion().name, "flowlens");
-  assert.ok((await client.listTools()).tools.some(tool => tool.name === "graph_summary"));
-  const summarize = source => client.callTool({ name: "graph_summary", arguments: { source } });
-  assert.equal((await summarize(42)).isError, true);
-  assert.equal((await summarize("gantt")).isError, true);
-  const result = await summarize("flowchart LR\nA --> B");
-  assert.deepEqual(result.structuredContent, { format: "mermaid", nodes: 2, edges: 1, warnings: 0 });
+  const names = (await client.listTools()).tools.map(tool => tool.name);
+  assert.ok(names.includes("workspace_search"));
+  assert.ok(!names.includes("graph_summary"));
+  const search = query => client.callTool({
+    name: "workspace_search", arguments: { path: "service-review.flowlens.json", query },
+  });
+  assert.equal((await search("  ")).isError, true);
+  const result = (await search("Orders API")).structuredContent;
+  assert.equal(result.coverage, "complete");
+  assert.equal(result.items[0].alias, "Orders API");
+  assert.equal(result.items.find(i => i.name === "legacy.mmd").relation, "unconfirmed");
+  assert.equal(result.items.filter(i => i.relation === "confirmed").length, 3);
 } finally {
   await client.close();
 }

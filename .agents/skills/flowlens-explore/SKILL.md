@@ -10,7 +10,7 @@ Answer the user's question in their language. Keep repository files, workspace d
 ## Resolve the subject first
 
 1. Identify the scenario, revision, direction and endpoints. Read the nearest architecture index or a narrow search result for the requested ID or alias. Use a path mapping only to shortlist views. Check what the arrows mean in that view.
-2. Inspect the connected server's actual tool list. Prefer bounded workspace search by name, then follow the returned document and occurrence IDs. A count-only tool such as `graph_summary` cannot establish identity or paths. Use the fallback below for missing capabilities.
+2. Inspect the connected server's actual tool list. If available, call `workspace_search` with a snapshot path and query. Follow `next` only when needed. The first hit is a comparison anchor, not a user selection. Inspect relation, groupId, skipped documents and stale decisions. Pass the chosen occurrenceId as `ref` to `diagram_evidence` for one hop. Use the fallback below for missing capabilities.
 3. Compare document, entity kind, label, ID, source location and explicit decisions. Keep rejected, ambiguous and stale matches separate. An alias or equal ID across files suggests candidates. Only active confirmations connect equivalents. A rejected namesake can itself be the intended subject. If context cannot choose, give the smallest distinguishing list with file and ID and ask which one before traversing.
 4. Reuse the resolved IDs. If a reference is stale, refresh it once against the requested revision. Keep results from separate diagrams distinct. Never concatenate paths across documents into an execution trace.
 

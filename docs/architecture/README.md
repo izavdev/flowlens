@@ -8,7 +8,7 @@ Load the [component diagram](overview.mmd) in FlowLens. This L1 view records cal
 | --- | --- |
 | `Viewer → Core` | The [viewer](../../src/main.ts) builds an index with `indexGraph` and calls `traceFlow` for the selected node. |
 | `CLI → Core` | The [CLI](../../cli/flowlens.mjs) calls `analyzeSource` for analysis and `reviewChanges` for diffs through the [Core entry point](../../src/core.ts). |
-| `MCP → Core` | The [stdio server](../../mcp/server.mjs) uses a [reference resolver](../../mcp/references.mjs) that calls `importGraph` for diagrams and `Workspace.restore` for snapshots. The [Core build](../../scripts/build-core.mjs) produces it from the same entry point. |
+| `MCP → Core` | The [stdio server](../../mcp/server.mjs) uses a [reference resolver](../../mcp/references.mjs) that calls `importGraph` for diagrams and `Workspace.restore` for snapshots. [Entity lookup](../../mcp/search.mjs) calls `workspaceSearch` and resolves confirmed groups in the same workspace. The [Core build](../../scripts/build-core.mjs) produces it from the same entry point. |
 | `GitHubAction → CLI → Core` | The [composite Action](../../action.yml) builds the CLI and starts the [review script](../../scripts/action.mjs), which runs `diff` on the two committed diagrams. |
 
 ### Review a change

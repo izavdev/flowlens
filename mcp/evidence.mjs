@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { QueryError } from "./references.mjs";
+import { documentRef, occurrenceRef, QueryError } from "./references.mjs";
 
 export const evidenceInput = {
   path: z.string().min(1).max(1024).optional().describe("Diagram or .flowlens.json relative to the configured root"),
@@ -27,14 +27,14 @@ function select({ id, documents, entry, index, node }) {
     const incomplete = documents.some(({ result }) => !result.ok || result.warnings.length);
     return {
       info: { type: "documents", ref: id, coverage: incomplete ? "incomplete" : "complete" },
-      rows: documents, project: (row, i) => metadata(row, id + ".d" + i),
+      rows: documents, project: (row, i) => metadata(row, documentRef(id, i)),
     };
   }
   const { result } = entry;
   if (!result.ok) throw new QueryError("IMPORT_FAILED");
   const { nodes, edges } = result.doc;
-  const documentId = id + ".d" + index;
-  const occurrence = i => documentId + ".n" + i;
+  const documentId = documentRef(id, index);
+  const occurrence = i => occurrenceRef(documentId, i);
   const info = { ...metadata(entry, documentId), coverage: result.warnings.length ? "incomplete" : "complete" };
   if (!node) {
     return {
@@ -53,18 +53,18 @@ function select({ id, documents, entry, index, node }) {
 }
 
 // Include MCP content in the byte budget without sending the graph payload twice.
-export function evidence(resolve, args) {
+export function evidence(resolve, args, selectPage = select) {
   try {
     const { offset = 0, maxItems = 20, maxBytes = 8192 } = args;
     if (offset && !args.ref) throw new QueryError("REFERENCE_REQUIRED");
-    const { info, rows, project } = select(resolve(args));
+    const { info, rows, project, continuation } = selectPage(resolve(args), args);
     if (offset > rows.length) throw new QueryError("INVALID_OFFSET");
     const items = [];
     function page() {
       const end = offset + items.length;
       const omitted = rows.length - end;
       const data = { ...info, items: items.slice(), omitted, truncated: omitted > 0 };
-      if (omitted) data.next = { ref: info.ref, offset: end, maxItems, maxBytes };
+      if (omitted) data.next = { ref: info.ref, ...continuation, offset: end, maxItems, maxBytes };
       return { content: [{ type: "text", text: `${items.length} ${info.type}, ${omitted} remaining (${info.coverage})` }], structuredContent: data };
     }
     let result;
