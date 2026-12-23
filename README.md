@@ -210,7 +210,11 @@ Use [flowlens-author](.agents/skills/flowlens-author/SKILL.md) for subsequent ch
 
 > $flowlens-author Review my diff for the new Dispatch hop. Update the delivery route and check whether Checkout can still reach Queue.
 
-Ask for a plan only to preview changes. Both skills work without MCP and report when CLI validation is unavailable.
+Use [flowlens-review](.agents/skills/flowlens-review/SKILL.md) for a read-only Architecture Impact Report. It separates diagram findings from code review and flags missing evidence. The report stays in the conversation.
+
+> $flowlens-review Compare this PR with its base. Does Checkout still reach Queue, and did the intermediate route change?
+
+All three skills work without MCP and report when CLI validation is unavailable. For a preview of setup or authoring changes, ask for a plan only.
 
 ## What parses
 
