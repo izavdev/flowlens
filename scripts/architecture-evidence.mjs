@@ -25,9 +25,15 @@ export function summary({ BASE, HEAD, REPORT, CHECK_STATUS }, cwd) {
     "",
     "### Changed paths · selection hints",
   ];
+  const guidance = [];
   try {
     const { files, gaps, proposal, coverage } = resolvePaths(cwd, BASE, HEAD);
     const count = status => files.filter(f => f.status === status).length;
+    if (count("mapped")) guidance.push("Check mapped changes against the selected views.");
+    if (count("excluded")) guidance.push("Confirm the exclusion reasons still apply.");
+    if (count("unmapped")) guidance.push("Review unmapped paths separately.");
+    if (gaps.length) guidance.push("Resolve the mapping gaps above.");
+    if (proposal) guidance.push("Review the proposed mapping separately.");
     lines.push("", `Path coverage · ${coverage}. ${count("mapped")} mapped, ${count("excluded")} excluded, ${count("unmapped")} unmapped.`, "");
     if (proposal) {
       lines.push("- Mapping change · base rules retained. " +
@@ -39,6 +45,7 @@ export function summary({ BASE, HEAD, REPORT, CHECK_STATUS }, cwd) {
     if (files.length > 20) lines.push(`- ${files.length - 20} more paths omitted`);
   } catch {
     lines.push("", "Path coverage unknown. Could not compare revisions.");
+    guidance.push("Verify both revisions and retry path selection.");
   }
   lines.push("", "### CLI evidence", "", `View · \`${view}\` · ${CHECK_STATUS || "unavailable"}`, "");
   if (REPORT) {
@@ -54,7 +61,8 @@ export function summary({ BASE, HEAD, REPORT, CHECK_STATUS }, cwd) {
     lines.push("Diagram delta and routes unknown. Check the baseline, head view and CLI diagnostics.");
   }
   lines.push("", "### Review needed", "",
-    "Source parity is unknown even when the diagram is identical. No agent assessment ran. Check changed callers against the view and review unmapped paths separately.", "");
+    "Source parity is unknown even when the diagram is identical. No agent assessment ran.",
+    ...guidance, "");
   return lines.join("\n");
 }
 
