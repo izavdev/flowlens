@@ -222,7 +222,7 @@ Use [flowlens-explore](.agents/skills/flowlens-explore/SKILL.md) to answer a foc
 
 > $flowlens-explore In examples/parity/orders.mmd, can Checkout still reach Audit if Queue is removed? Cite the route and source lines.
 
-The skill checks available MCP tools first. It can resolve names with `workspace_search`, follow `diagram_evidence` references for individual nodes and edges, use the CLI for flowchart routes and use trusted local Core for workspace identities or removal checks. It reports gaps when those capabilities are unavailable.
+The skill checks available MCP tools first. It can resolve names with `workspace_search`, follow `diagram_evidence` references for individual nodes and edges, trace routes with `graph_query` and use trusted local Core for workspace identities or removal checks. It reports gaps when those capabilities are unavailable.
 
 All five skills work without MCP. For a preview of setup or authoring changes, ask for a plan only.
 
@@ -335,6 +335,8 @@ or running the viewer build, which clears `dist/`.
 Use [diagram_evidence](docs/mcp.md) to page through documents, nodes and typed edges without resending the source. Set `FLOWLENS_ROOT` to an absolute directory to enable read-only diagram and workspace file access. Without it, only inline inputs and their references are available.
 
 Use [workspace_search](docs/mcp.md#find-an-entity) with `{"path":"service-review.flowlens.json","query":"Orders API"}` when the root points to `examples/`. Inspect the matching documents and confirmed links, then pass a selected occurrence ID to `diagram_evidence` for its incident edges.
+
+Use [graph_query](docs/mcp.md#trace-a-route) with `{"path":"parity/orders.mmd","mode":"path","start":"Checkout","target":"Billing"}` to get an ordered shortest path with source lines. Use a search occurrence as `ref` instead of supplying a path and start ID.
 
 The server reserves stdout for MCP messages and exits when stdin closes. Run `npm run test:mcp` to build the core and check the connection locally.
 

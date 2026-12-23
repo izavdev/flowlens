@@ -30,7 +30,7 @@ async function session(dir, run) {
       } else assert.ok(!result.isError, JSON.stringify(result.content));
       return result.structuredContent;
     }
-    await run(query, client);
+    await run(query, client, (args, error) => query(args, error, "graph_query"));
   } finally {
     await client.close();
     assert.doesNotMatch(log, /PRIVATE_SENTINEL/);
@@ -71,7 +71,52 @@ try {
   write("empty.flowlens.json", JSON.stringify({ schemaVersion: "1.0", name: "empty", id: "e", nextDocumentNumber: 1, documents: [] }));
   write("many.flowlens.json", JSON.stringify({ documents: Array(65).fill({}) }));
   write("invalid.flowlens.json", "{PRIVATE_SENTINEL");
-  await session(root, async (query, client) => {
+  write("routes.mmd", readFileSync("examples/parity/orders.mmd"));
+  await session(root, async (query, client, graph) => {
+    assert.ok((await client.listTools()).tools.some(t => t.name === "graph_query"));
+    const route = { path: "routes.mmd", mode: "path", start: "Checkout", target: "Billing" };
+    const routePage = await graph({ ...route, maxBytes: 1024, maxItems: 1 });
+    assert.equal(routePage.status, "found");
+    assert.equal(routePage.hops, 3);
+    assert.equal(routePage.items.length, 1);
+    assert.equal(routePage.omitted, 2);
+    const middle = await graph(routePage.next);
+    const last = await graph(middle.next);
+    const steps = [...routePage.items, ...middle.items, ...last.items];
+    assert.deepEqual(steps.map(e => e.to), ["Orders", "Queue", "Billing"]);
+    assert.deepEqual(steps.map(e => e.sourceRef.startLine), [2, 3, 5]);
+    assert.deepEqual(steps, (await graph(route)).items);
+    assert.equal((await graph({ ...route, maxDepth: 2 })).status, "depth-limit");
+    assert.equal((await graph({ ...route, target: "Archive" })).status, "no-path");
+    const self = await graph({ ...route, target: "Checkout" });
+    assert.equal(self.hops, 0);
+    assert.equal(self.status, "found");
+    await graph({ ...route, target: "Missing" }, "UNKNOWN_NODE");
+    await graph({ ...route, target: undefined }, "INVALID_TARGET");
+    await graph({ ...route, maxBytes: 512 }, "BUDGET_TOO_SMALL");
+    await graph({ mode: "cycle", source: "erDiagram", start: "A" }, "IMPORT_FAILED");
+    const partial = await graph({ mode: "path", source: "flowchart LR\nA\nB\n???", start: "A", target: "B" });
+    assert.equal(partial.status, "incomplete");
+    assert.equal(partial.coverage, "incomplete");
+    const upstream = await graph({ ref: steps[1].toId, mode: "upstream", maxDepth: 1 });
+    assert.equal(upstream.status, "depth-limit");
+    assert.deepEqual(upstream.items.map(e => [e.from, e.to]), [["Orders", "Queue"]]);
+    const downstream = await graph({ ref: routePage.documentId, start: "Checkout", mode: "downstream", maxItems: 1 });
+    assert.equal(downstream.status, "complete");
+    assert.ok(downstream.truncated);
+    assert.equal((await graph(downstream.next)).items[0].depth, 2);
+    const cycle = { ref: steps[0].toId, mode: "cycle" };
+    assert.equal((await graph({ ...cycle, maxDepth: 2 })).status, "depth-limit");
+    const loop = await graph({ ...cycle, maxDepth: 3 });
+    assert.equal(loop.items.at(-1).label, "retry");
+    assert.equal(loop.items.at(-1).to, "Orders");
+    assert.equal((await graph({ ref: routePage.ref, mode: "cycle" })).status, "no-cycle");
+    const parallel = await graph({ ...route, start: "Queue", target: "Audit" });
+    assert.equal(parallel.items[0].edgeId, "Queue->Audit#0");
+    assert.equal(parallel.items[0].sourceRef.startLine, 6);
+    write("routes.mmd", "flowchart LR\nX --> Y");
+    await graph(routePage.next, "STALE_REFERENCE");
+
     for (const path of ["../external.mmd", "/etc/data.mmd", "a/../orders.mmd", "a\\b.dot", "private.txt"]) {
       await query({ path }, "INVALID_PATH");
     }
@@ -131,6 +176,11 @@ try {
     assert.equal(otherLabel.items[0].occurrenceId, deployment.occurrenceId);
     assert.equal(otherLabel.items[0].groupId, anchor.groupId);
     assert.equal(otherLabel.items.length, 4);
+    const caller = await graph({ ref: deployment.occurrenceId, mode: "upstream" });
+    assert.equal(caller.items[0].from, "Gateway");
+    assert.equal(caller.items[0].toId, deployment.occurrenceId);
+    await graph({ ref: deployment.occurrenceId, mode: "path", targetRef: anchor.occurrenceId }, "TARGET_DOCUMENT_MISMATCH");
+    await graph({ ref: all.ref, mode: "upstream", start: "Checkout" }, "DOCUMENT_REQUIRED");
     const adjacent = await query({ ref: deployment.occurrenceId });
     assert.equal(adjacent.items[0].source, "Gateway");
     assert.equal(adjacent.items[0].targetId, deployment.occurrenceId);
@@ -164,6 +214,11 @@ try {
     assert.equal(sequence.workspaceDocumentId, "doc-4");
     assert.equal(sequence.diagramKind, "sequence");
     assert.equal(sequence.coverage, "complete");
+    const reply = await graph({ ref: sequence.items[0].occurrenceId, mode: "cycle" });
+    assert.equal(reply.diagramKind, "sequence");
+    assert.deepEqual(reply.items.map(edge => edge.kind), ["message", "return"]);
+    assert.ok(reply.items.every(edge => edge.directed));
+    assert.deepEqual(reply.items.map(edge => edge.sourceRef.startLine), [4, 6]);
     const messages = await query({ ref: sequence.items[0].occurrenceId });
     assert.deepEqual(messages.items.map(e => e.kind), ["message", "message", "return"]);
     assert.equal(messages.items[0].sourceRef.startLine, 4);

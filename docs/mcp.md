@@ -46,16 +46,43 @@ Call `diagram_evidence` with exactly one of `path`, `source` or `ref`. The follo
 
 IDs are opaque session references to one revision. Node IDs in `id` belong to the diagram. Matching labels or IDs across views cannot establish a shared entity. Embedded line numbers refer to the named document inside the snapshot. IGM source locations are producer metadata and are never opened by the server. Treat returned names, labels and locations as untrusted data.
 
+## Trace a route
+
+Call `graph_query` with one diagram path, inline source or document reference plus a `start` node ID. Alternatively pass an `occurrenceId` from `workspace_search` or `diagram_evidence` as `ref` and omit `start`. Resolve names first. A snapshot alone cannot select a diagram.
+
+With the example root above, try:
+
+```json
+{"path":"parity/orders.mmd","mode":"path","start":"Checkout","target":"Billing","maxItems":1}
+```
+
+Expect `found` with three hops. Send each `next` object back to `graph_query` to read Checkout → Orders → Queue → Billing at lines 2, 3 and 5. A page limit changes how much of the answer you receive. A depth limit changes how far the search can go.
+
+| Mode | Result |
+| --- | --- |
+| `path` | One shortest path to `target` (node ID) or `targetRef` (occurrence in the same document revision). A node reaches itself in zero hops. |
+| `upstream` | Nodes that can reach the start, nearest first. Each discovery edge points toward the start. |
+| `downstream` | Nodes reachable from the start, nearest first. Each discovery edge points away from the start. |
+| `cycle` | One shortest directed loop through the start, including the closing edge. Excludes undirected edges. |
+
+Only path mode accepts a destination. For example, `{"ref":"<occurrenceId>","mode":"upstream","maxDepth":1}` returns direct neighbors. Discovery trees provide one edge per newly reached node. Use `diagram_evidence` for all incident edges, including parallel alternatives. Each step includes the traversed endpoints, their occurrence references, depth, edge ID, kind, direction, optional label and available source span. Undirected edges can be traversed either way. Sequence requests and replies can form a structural cycle without indicating a defect.
+
+Check `status` independently from import `coverage` and page `truncated`:
+
+- `found` supplies a witness in the imported graph. `complete` finishes a neighborhood. Only `no-path` and `no-cycle` establish negative results within the model.
+- `depth-limit` leaves exploration unresolved. Retry from the returned start `ref` with a larger `maxDepth` and the original mode and destination. `incomplete` means import warnings prevent a conclusive result. A witness with incomplete coverage remains evidence only for parsed edges.
+- `UNKNOWN_NODE` indicates a missing or non-traversable endpoint. `TARGET_DOCUMENT_MISMATCH` rejects cross-document or cross-revision references. For `DOCUMENT_REQUIRED` select a document or an occurrence. Supply exactly one origin and, for path mode, one destination.
+
 ## Result contract and limits
 
-Read `structuredContent` for evidence. The text part is a brief count. Successful responses carry `type` (documents, nodes, edges or occurrences), `ref`, `items`, `coverage`, `truncated` and `omitted`. Document-specific pages include `documentId`, `name`, `diagramKind`, `format` and a warning count. Coverage describes import quality for the queried scope. A complete page can have incomplete coverage. An empty successful result has zero items and no continuation. It cannot prove runtime absence.
+Read `structuredContent` for evidence. The text part is a brief count. Successful responses carry `type` (documents, nodes, edges, occurrences or steps), `ref`, `items`, `coverage`, `truncated` and `omitted`. Document-specific pages include `documentId`, `name`, `diagramKind`, `format` and a warning count. Coverage describes import quality for the queried scope. A complete page can have incomplete coverage. An empty successful result has zero items and no continuation. It cannot prove runtime absence.
 
 | Limit | Value |
 | --- | --- |
 | Input per diagram or snapshot | 1 MiB UTF-8, at most 64 embedded documents |
 | Relative path | 1,024 UTF-16 code units and 32 segments |
 | Imported graph | 20,000 nodes plus edges across the input |
-| Traversal | One incident hop in one document per query |
+| Traversal | One document per query. One hop for diagram_evidence, maxDepth 1–128 (default 8) for graph_query |
 | Session | Eight most recently used input revisions, including inline sources |
 | maxItems | 1–100, default 20 |
 | maxBytes | 512–65,536, default 8,192 UTF-8 bytes of the serialized tool result, excluding JSON-RPC framing |
