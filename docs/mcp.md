@@ -73,16 +73,32 @@ Check `status` independently from import `coverage` and page `truncated`:
 - `depth-limit` leaves exploration unresolved. Retry from the returned start `ref` with a larger `maxDepth` and the original mode and destination. `incomplete` means import warnings prevent a conclusive result. A witness with incomplete coverage remains evidence only for parsed edges.
 - `UNKNOWN_NODE` indicates a missing or non-traversable endpoint. `TARGET_DOCUMENT_MISMATCH` rejects cross-document or cross-revision references. For `DOCUMENT_REQUIRED` select a document or an occurrence. Supply exactly one origin and, for path mode, one destination.
 
+## Check removal impact
+
+Call `diagram_evidence` on `parity/orders.mmd` and copy the Orders occurrenceId into this `removal_impact` request.
+
+```json
+{"ref":"<Orders occurrenceId>","start":"Checkout","target":"Billing"}
+```
+
+Expect `lost` with a before witness through Orders and Queue. The original diagram remains available. For a workspace, use an occurrenceId from `workspace_search`. Only active confirmations propagate exclusion, including transitive links. Each confirmation row cites the zero-based matching decision and both original occurrence tuples. Rejected pairs, name matches and stale decisions cannot add a node.
+
+Follow `next` until exhausted. Group excluded occurrences and ordered before/after steps by documentId. Each document uses the same two local node IDs. Repeat with different IDs for views that use other names. Never join steps across diagrams or infer runtime failure.
+
+- `preserved` includes a surviving route, which may match the baseline. `lost` means a baseline route existed and no bypass remains. `already-disconnected` means there was no route to lose.
+- `missing-endpoint` and `endpoint-removed` prevent comparison. `depth-limit` leaves reachability undecided. Increase maxDepth if needed.
+- Import warnings make negative findings `incomplete`. Broken documents appear as `import-failed` even when their relevance is unknown. These gaps and stale decisions lower overall coverage. Coverage concerns the selected group and available evidence only.
+
 ## Result contract and limits
 
-Read `structuredContent` for evidence. The text part is a brief count. Successful responses carry `type` (documents, nodes, edges, occurrences or steps), `ref`, `items`, `coverage`, `truncated` and `omitted`. Document-specific pages include `documentId`, `name`, `diagramKind`, `format` and a warning count. Coverage describes import quality for the queried scope. A complete page can have incomplete coverage. An empty successful result has zero items and no continuation. It cannot prove runtime absence.
+Read `structuredContent` for evidence. The text part is a brief count. Successful responses carry `type` (documents, nodes, edges, occurrences, steps or impact), `ref`, `items`, `coverage`, `truncated` and `omitted`. Document-specific pages include `documentId`, `name`, `diagramKind`, `format` and a warning count. Coverage describes import quality for the queried scope. A complete page can have incomplete coverage. An empty successful result has zero items and no continuation. It cannot prove runtime absence.
 
 | Limit | Value |
 | --- | --- |
 | Input per diagram or snapshot | 1 MiB UTF-8, at most 64 embedded documents |
 | Relative path | 1,024 UTF-16 code units and 32 segments |
 | Imported graph | 20,000 nodes plus edges across the input |
-| Traversal | One document per query. One hop for diagram_evidence, maxDepth 1–128 (default 8) for graph_query |
+| Traversal | One hop for diagram_evidence, maxDepth 1–128 (default 8) per document for graph_query and removal_impact |
 | Session | Eight most recently used input revisions, including inline sources |
 | maxItems | 1–100, default 20 |
 | maxBytes | 512–65,536, default 8,192 UTF-8 bytes of the serialized tool result, excluding JSON-RPC framing |

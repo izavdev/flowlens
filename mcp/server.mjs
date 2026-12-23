@@ -1,3 +1,4 @@
+import { removalInput, removalPage } from "./removal.mjs";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { graphInput, graphPage } from "./graph-query.mjs";
@@ -31,6 +32,12 @@ server.registerTool("graph_query", {
   inputSchema: graphInput,
   annotations: { readOnlyHint: true, openWorldHint: false },
 }, args => evidence(resolve, args, graphPage));
+
+server.registerTool("removal_impact", {
+  description: "Compare paths before and after excluding an occurrence and confirmed equivalents per diagram. Check coverage and follow next. No runtime predictions.",
+  inputSchema: removalInput,
+  annotations: { readOnlyHint: true, openWorldHint: false },
+}, args => evidence(resolve, args, removalPage));
 
 // Parser errors can include fragments of the caller's input.
 server.server.onerror = () => console.error("FlowLens MCP: invalid message or transport error");
