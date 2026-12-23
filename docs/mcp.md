@@ -16,6 +16,25 @@ Use Node.js 24, run `npm ci` and `npm run build:core` in the FlowLens checkout, 
 
 Omit `FLOWLENS_ROOT` to disable file access. The process fails startup for a nonempty relative or unavailable root. Select a trusted directory containing only inputs the client may inspect. All clients of this process can request any supported file under that root. No directory listing, writes or network fetches are needed. File lookups accept regular UTF-8 files ending in .mmd, .mermaid, .dot, .igm.json or .flowlens.json. Use forward slashes and relative paths. Absolute paths, dot segments, backslashes and symlinks inside the root are rejected. The configured root itself is canonicalized once. Use a stable root without concurrent directory replacements.
 
+## Find an entity
+
+With the example root above, call `workspace_search` with these arguments.
+
+```json
+{"path":"service-review.flowlens.json","query":"Orders API","maxItems":2,"maxBytes":2048}
+```
+
+Provide a nonblank query of up to 256 characters and exactly one snapshot path or reference. The server searches IDs, labels and active aliases through the local Workspace index. It returns one row per occurrence. Exact matches rank ahead of prefixes and substrings. Confirmed equivalents follow even when their spelling differs. File names alone never select entities.
+
+The example finds the alias of `OrderService` in `architecture.mmd` and a separate participant in `legacy.mmd`. The first hit is the comparison anchor, not an automatic identity decision. Confirm the intended subject before following dependencies.
+
+- `relation` compares each row to `anchorId`. Values are `anchor`, `confirmed` (same confirmed group), `rejected` (an active rejection between groups) or `unconfirmed`. The legacy participant in this example is unconfirmed. An explicit rejection keeps it visible as a separate match.
+- `groupId` is the first occurrence ID in snapshot order for that group. Compare it only within one revision. `match` distinguishes an entity hit, an alias hit and expansion via a confirmed link.
+- Send the entire `next` object to **workspace_search** to continue. To compare against a different anchor, repeat the query with `ref` set to its `occurrenceId` instead of `path`. Use a snapshot `ref` to start another query. A document ID alone cannot anchor a search.
+- Send `{"ref":"<occurrenceId>"}` to **diagram_evidence** to see that occurrence's edges without sending source. Cross-document links do not establish an execution path.
+
+`skipped` counts failed imports, `skippedIds` lists the first three workspace document IDs, and `warnings` counts warnings on successful imports. `staleDecisions` counts inactive matching records. Any of these gaps marks coverage incomplete, including when zero entities match. Pass the snapshot reference to `diagram_evidence` to page through document diagnostics.
+
 ## Follow a citation
 
 Call `diagram_evidence` with exactly one of `path`, `source` or `ref`. The following are separate tool arguments. Replace placeholders with returned values.
@@ -29,7 +48,7 @@ IDs are opaque session references to one revision. Node IDs in `id` belong to th
 
 ## Result contract and limits
 
-Read `structuredContent` for evidence. The text part is a brief count. Successful responses carry `type` (documents, nodes or edges), `ref`, `items`, `coverage`, `truncated` and `omitted`. Document-specific pages include `documentId`, `name`, `diagramKind`, `format` and a warning count. Coverage describes import quality for the queried scope. A complete page can have incomplete coverage. An empty successful result has zero items and no continuation. It cannot prove runtime absence.
+Read `structuredContent` for evidence. The text part is a brief count. Successful responses carry `type` (documents, nodes, edges or occurrences), `ref`, `items`, `coverage`, `truncated` and `omitted`. Document-specific pages include `documentId`, `name`, `diagramKind`, `format` and a warning count. Coverage describes import quality for the queried scope. A complete page can have incomplete coverage. An empty successful result has zero items and no continuation. It cannot prove runtime absence.
 
 | Limit | Value |
 | --- | --- |

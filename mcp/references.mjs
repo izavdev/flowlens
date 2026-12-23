@@ -52,11 +52,12 @@ function parse(source, path) {
   if (!/\.flowlens\.json$/i.test(path ?? "")) {
     const result = importGraph(source, { fileName: path ?? "inline" });
     if (!result.ok) throw new QueryError("IMPORT_FAILED");
-    return { documents: [{ document: { name: path ?? "inline" }, result }], snapshot: false };
+    return { documents: [{ document: { name: path ?? "inline" }, result }] };
   }
   const value = JSON.parse(source);
   if (value?.documents?.length > 64) throw new QueryError("INPUT_LIMIT");
-  return { documents: Workspace.restore(value).documents, snapshot: true };
+  const workspace = Workspace.restore(value);
+  return { documents: workspace.documents, workspace };
 }
 
 // Only keep input descriptors. Every file-backed lookup revalidates the path and content.
@@ -88,10 +89,10 @@ export function createResolver(root) {
     } catch (err) {
       throw err instanceof QueryError ? err : new QueryError("IMPORT_FAILED");
     }
-    const { documents, snapshot } = parsed;
+    const { documents, workspace } = parsed;
     const size = documents.reduce((sum, { result: r }) => sum + (r.ok ? r.doc.nodes.length + r.doc.edges.length : 0), 0);
     if (size > 20_000) throw new QueryError("GRAPH_LIMIT");
-    const index = docKey ? Number(docKey.slice(1)) : (snapshot ? undefined : 0);
+    const index = docKey ? Number(docKey.slice(1)) : (workspace ? undefined : 0);
     const entry = index === undefined ? undefined : documents[index];
     if (index !== undefined && !entry) throw new QueryError("INVALID_REFERENCE");
     const node = nodeKey && entry?.result.ok ? entry.result.doc.nodes[Number(nodeKey.slice(1))] : undefined;
@@ -99,6 +100,9 @@ export function createResolver(root) {
     recent.delete(id);
     recent.set(id, path ? { path } : { source });
     if (recent.size > 8) recent.delete(recent.keys().next().value);
-    return { id, documents, entry, index, node };
+    return { id, documents, workspace, entry, index, node };
   };
 }
+
+export const documentRef = (revision, index) => revision + ".d" + index;
+export const occurrenceRef = (documentId, index) => documentId + ".n" + index;

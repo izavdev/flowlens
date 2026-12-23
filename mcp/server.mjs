@@ -1,9 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { z } from "zod";
-import { importGraph } from "../dist/core/flowlens.mjs";
-import { configuredRoot, createResolver, inputBytes } from "./references.mjs";
-import { evidence, evidenceInput, failure } from "./evidence.mjs";
+import { searchInput, searchWorkspace } from "./search.mjs";
+import { configuredRoot, createResolver } from "./references.mjs";
+import { evidence, evidenceInput } from "./evidence.mjs";
 import pkg from "../package.json" with { type: "json" };
 
 const server = new McpServer({ name: "flowlens", version: pkg.version });
@@ -20,29 +19,11 @@ server.registerTool("diagram_evidence", {
   annotations: { readOnlyHint: true, openWorldHint: false },
 }, args => evidence(resolve, args));
 
-server.registerTool("graph_summary", {
-  description: "Count nodes, edges and import warnings in inline Mermaid, DOT or IGM JSON.",
-  inputSchema: { source: z.string().min(1).max(1_000_000) },
+server.registerTool("workspace_search", {
+  description: "Find entity IDs, labels and aliases in a .flowlens.json snapshot. Compare matches to the first hit or a supplied occurrence ref. Follow occurrenceId with diagram_evidence.",
+  inputSchema: searchInput,
   annotations: { readOnlyHint: true, openWorldHint: false },
-}, ({ source }) => {
-  if (Buffer.byteLength(source) > inputBytes) return failure("INPUT_LIMIT");
-  let result;
-  try {
-    result = importGraph(source);
-  } catch {
-    return failure("IMPORT_FAILED");
-  }
-  if (!result.ok) {
-    return failure("IMPORT_FAILED");
-  }
-  const summary = {
-    format: result.format,
-    nodes: result.doc.nodes.length,
-    edges: result.doc.edges.length,
-    warnings: result.warnings.length,
-  };
-  return { structuredContent: summary, content: [{ type: "text", text: JSON.stringify(summary) }] };
-});
+}, args => evidence(resolve, args, searchWorkspace));
 
 // Parser errors can include fragments of the caller's input.
 server.server.onerror = () => console.error("FlowLens MCP: invalid message or transport error");

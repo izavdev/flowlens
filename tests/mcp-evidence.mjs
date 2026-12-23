@@ -20,8 +20,8 @@ async function session(dir, run) {
   transport.stderr.on("data", chunk => log += chunk);
   try {
     await client.connect(transport);
-    async function query(args, error) {
-      const result = await client.callTool({ name: "diagram_evidence", arguments: args });
+    async function query(args, error, name = "diagram_evidence") {
+      const result = await client.callTool({ name, arguments: args });
       assert.doesNotMatch(JSON.stringify(result), /PRIVATE_SENTINEL/);
       assert.ok(bytes(result) <= (args.maxBytes ?? 8192));
       if (error) {
@@ -90,6 +90,67 @@ try {
     assert.equal(empty.truncated, false);
     assert.equal(empty.coverage, "complete");
     await query({ path: "many.flowlens.json" }, "INPUT_LIMIT");
+    const search = (args, error) => query(args, error, "workspace_search");
+    const bulk = Array.from({ length: 40 }, (_, i) => ({
+      id: "doc-" + (i + 1), name: "sales-" + i + ".mmd",
+      source: "flowchart LR\n%% PRIVATE_SENTINEL\nsubgraph Team\nPaymentService --> Queue\nend",
+    }));
+    write("bulk.flowlens.json", JSON.stringify({
+      schemaVersion: "1.0", name: "sales", id: "bulk", nextDocumentNumber: 41, documents: bulk,
+    }));
+    const bounded = await search({ path: "bulk.flowlens.json", query: "paymentservice", maxBytes: 1024 });
+    assert.equal(bounded.coverage, "complete");
+    assert.equal(bounded.items.length + bounded.omitted, 40);
+    assert.ok(bounded.truncated);
+    const more = await search(bounded.next);
+    assert.equal(more.items[0].relation, "unconfirmed");
+    const incident = await query({ ref: more.items[0].occurrenceId });
+    assert.equal(incident.items[0].source, "PaymentService");
+    assert.equal(incident.items[0].sourceRef.startLine, 4);
+    const request = { path: "sales.flowlens.json", query: "orders api" };
+    await search({ ...request, path: "orders.mmd" }, "WORKSPACE_REQUIRED");
+    await search({ ...request, path: "link.mmd" }, "UNSAFE_PATH");
+    const all = await search(request);
+    assert.equal(all.coverage, "incomplete");
+    assert.deepEqual(all.skippedIds, ["doc-6"]);
+    assert.equal(all.items.length, 5);
+    const [anchor, rejected, deployment] = all.items;
+    assert.equal(anchor.id, "OrderService");
+    assert.equal(anchor.sourceRef.startLine, 2);
+    assert.equal(anchor.relation, "anchor");
+    assert.equal(rejected.relation, "rejected");
+    assert.equal(rejected.diagramKind, "sequence");
+    assert.notEqual(rejected.groupId, anchor.groupId);
+    assert.equal(deployment.id, "order-service");
+    assert.equal(deployment.match, "confirmed-link");
+    for (const item of all.items.slice(2)) {
+      assert.equal(item.relation, "confirmed");
+      assert.equal(item.groupId, anchor.groupId);
+    }
+    const otherLabel = await search({ ref: all.ref, query: "order-service" });
+    assert.equal(otherLabel.items[0].occurrenceId, deployment.occurrenceId);
+    assert.equal(otherLabel.items[0].groupId, anchor.groupId);
+    assert.equal(otherLabel.items.length, 4);
+    const adjacent = await query({ ref: deployment.occurrenceId });
+    assert.equal(adjacent.items[0].source, "Gateway");
+    assert.equal(adjacent.items[0].targetId, deployment.occurrenceId);
+    const emptySearch = await search({ ref: all.ref, query: "no-such-entity" });
+    assert.deepEqual(emptySearch.items, []);
+    assert.equal(emptySearch.coverage, "incomplete");
+    assert.equal((await search({ ref: all.ref, query: "architecture.mmd" })).items.length, 0);
+    await search({ query: "Orders", ref: anchor.documentId }, "OCCURRENCE_REQUIRED");
+    let page = await search({ query: request.query, ref: rejected.occurrenceId, maxBytes: 1024, maxItems: 1 });
+    assert.equal(page.anchorId, rejected.occurrenceId);
+    assert.equal(page.items[0].relation, "rejected");
+    assert.equal(page.omitted, 4);
+    const ids = [page.items[0].occurrenceId];
+    while (page.next) {
+      page = await search(page.next);
+      assert.equal(page.anchorId, rejected.occurrenceId);
+      ids.push(page.items[0].occurrenceId);
+    }
+    assert.deepEqual(ids, all.items.map(i => i.occurrenceId));
+
     const firstDocs = await query({ path: "sales.flowlens.json", maxItems: 2 });
     assert.equal(firstDocs.omitted, 4);
     const docs = await query({ path: "sales.flowlens.json" });
@@ -106,6 +167,16 @@ try {
     const messages = await query({ ref: sequence.items[0].occurrenceId });
     assert.deepEqual(messages.items.map(e => e.kind), ["message", "message", "return"]);
     assert.equal(messages.items[0].sourceRef.startLine, 4);
+    snapshot.documents[1].source = "digraph { Gateway -> Renamed }";
+    snapshot.documents[5].source = "flowchart LR\nA --> B\n???";
+    write("sales.flowlens.json", JSON.stringify(snapshot));
+    await search({ ref: all.ref, query: request.query }, "STALE_REFERENCE");
+    const stale = await search(request);
+    assert.equal(stale.staleDecisions, 1);
+    assert.equal(stale.warnings, 1);
+    assert.equal(stale.skipped, 0);
+    assert.equal(stale.coverage, "incomplete");
+    assert.ok(!stale.items.some(item => item.id === "Renamed"));
     write("sales.flowlens.json", "{}");
     await query({ ref: messages.ref }, "STALE_REFERENCE");
 
