@@ -28,3 +28,7 @@ npm run test:browser
 The browser suite opens the built file offline. Rebuild after editing. With Chrome installed, you can skip the Chromium download and use `PLAYWRIGHT_CHANNEL=chrome npm run test:browser` on macOS or Linux. The [Azure pipeline](azure-pipelines.yml) runs these checks on a clean agent and saves the HTML after success.
 
 See [release preparation](docs/release.md) to build and verify the standalone distribution.
+
+## License
+
+By submitting a contribution to FlowLens, you agree that your contribution will be licensed under the [Apache License, Version 2.0](LICENSE).
