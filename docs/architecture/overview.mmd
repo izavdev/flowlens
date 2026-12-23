@@ -1,0 +1,5 @@
+flowchart LR
+  GitHubAction[GitHub Action] -->|runs diff| CLI[FlowLens CLI]
+  CLI -->|analyzeSource and reviewChanges| Core[FlowLens Core]
+  Viewer[Browser viewer] -->|indexGraph and traceFlow| Core
+  MCP[Local MCP server] -->|importGraph via ESM bundle| Core
