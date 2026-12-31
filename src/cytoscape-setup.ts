@@ -329,7 +329,7 @@ export function buildStyle(): cytoscape.StylesheetJson {
         "target-arrow-shape": "triangle", "arrow-scale": 0.9,
         label: "data(label)", color: C.muted,
         "font-family": "ui-monospace, Menlo, monospace", "font-size": 9,
-        "text-background-color": "#10141F", "text-background-opacity": 1,
+        "text-background-color": "#101318", "text-background-opacity": 1,
         "text-background-padding": "2px",
         "z-index": 1,
     }},
@@ -365,7 +365,7 @@ export function buildStyle(): cytoscape.StylesheetJson {
     }},
     { selector: 'edge[kind = "return"]', style: { "line-style": "dashed" }},
     /* class diagram relationships - shape/fill/line convey kind, not
-       color, so the palette stays quiet outside the amber trace */
+       color, so the palette stays quiet outside the blue trace */
     { selector: 'edge[kind = "inheritance"], edge[kind = "composition"], edge[kind = "aggregation"], edge[kind = "association"], edge[kind = "dependency"]',
       style: { "curve-style": "taxi", "taxi-direction": "auto" } },
     { selector: 'edge[kind = "inheritance"]', style: {
@@ -383,7 +383,7 @@ export function buildStyle(): cytoscape.StylesheetJson {
     { selector: 'edge[kind = "dependency"]', style: {
         "line-style": "dashed", "target-arrow-shape": "vee", "source-arrow-shape": "none",
     }},
-    /* the signature: amber trace */
+    /* the signature: blue trace */
     { selector: ".traced", style: {
         "border-color": C.trace, "border-width": 2, color: C.trace,
         "line-color": C.trace, "target-arrow-color": C.trace, "source-arrow-color": C.trace,
@@ -397,12 +397,12 @@ export function buildStyle(): cytoscape.StylesheetJson {
        above), not a real border-width - the generic ".traced" rule's
        border-color change has nothing to draw, so without this override
        a traced datastore node would be the one node that doesn't turn
-       amber, breaking "the amber trace is the sole bold element,
-       everywhere". Swap in an amber-stroked cylinder instead, and
+       blue, breaking "the blue trace is the sole bold element,
+       everywhere". Swap in a blue-stroked cylinder instead, and
        re-zero border-width/background-opacity - ".traced"/"node.traced"
        above set both back to nonzero (border-width: 2, opacity: 0.08),
-       which without this override draws a second, rectangular amber
-       outline around the already-amber cylinder. */
+       which without this override draws a second, rectangular blue
+       outline around the already-blue cylinder. */
     { selector: 'node[kind = "datastore"].traced', style: {
         "background-image": `data:image/svg+xml;utf8,${encodeURIComponent(datastoreCylinderSvg(C.raise, C.trace))}`,
         "border-width": 0, "background-opacity": 0,

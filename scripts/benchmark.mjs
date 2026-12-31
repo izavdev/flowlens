@@ -20,20 +20,23 @@ const bundle = await build({
     },
   }],
 });
-const html = bundle.output.find(asset => asset.fileName === "index.html").source;
+const html = bundle.output.find(asset => asset.fileName === "editor/index.html").source;
 const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
 try {
   const page = await browser.newPage({ offline: true, viewport: { width: 1280, height: 900 } });
   page.on("pageerror", e => console.error(e));
   await page.setContent(html);
-  await page.click("#impact summary");
+  await page.click("#analysis");
+  await page.click('[data-tool="impact"]');
   for (const id of ["Orders", "Queue", "Checkout"]) await page.selectOption("#impact select", id);
   assert.equal(await page.evaluate(() => window.indexCount), 1);
-  await page.click("#insights summary");
+  await page.click("#analysis");
+  await page.click('[data-tool="insights"]');
   await page.waitForSelector("#insights tbody button");
   assert.equal(await page.evaluate(() => window.indexCount), 1);
   await page.fill("#src", "flowchart LR\nA --> B");
-  await page.click("#impact summary");
+  await page.click("#analysis");
+  await page.click('[data-tool="impact"]');
   await page.selectOption("#impact select", "A");
   assert.equal(await page.evaluate(() => window.indexCount), 2);
   console.log("Index reused across selections and panels, rebuilt after edit.");

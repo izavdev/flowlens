@@ -8,7 +8,7 @@ try {
   page.setDefaultTimeout(4500);
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
-  await page.goto(new URL("../dist/index.html", import.meta.url).href);
+  await page.goto(new URL("../dist/editor/index.html", import.meta.url).href);
   const project = JSON.parse(await readFile(new URL("./fixtures/workspace-1.2.flowlens.json", import.meta.url), "utf8"));
   page.once("dialog", d => d.accept());
   await page.locator("#source-file").setInputFiles({ name: "search.flowlens.json", mimeType: "application/json",

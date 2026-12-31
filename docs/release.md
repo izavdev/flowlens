@@ -19,7 +19,7 @@ Alternatively, with Google Chrome installed, skip the browser download and run `
 (cd dist/release && shasum -a 256 -c SHA256SUMS.txt)
 ```
 
-On Linux use `sha256sum` in place of `shasum -a 256`. Compare the packaged HTML with dist/index.html and CLI with dist/cli/flowlens.mjs. Run the downloaded CLI using Node 24. Confirm the browser tab, wordmark and exported generator versions agree with the release. The version of imported IGM metadata belongs to its original producer.
+On Linux use `sha256sum` in place of `shasum -a 256`. Compare the packaged HTML with dist/editor/index.html and CLI with dist/cli/flowlens.mjs. Run the downloaded CLI using Node 24. Confirm the browser tab, wordmark and exported generator versions agree with the release. The version of imported IGM metadata belongs to its original producer.
 
 ## Publication checklist
 
@@ -28,7 +28,7 @@ On Linux use `sha256sum` in place of `shasum -a 256`. Compare the packaged HTML 
 - [ ] Confirm the release commit passed the checks above and matches the intended GitHub branch. Ensure the tag is unused.
 - [ ] Create a GitHub release draft targeting that exact commit. Use the version prefixed with v, the matching notes and the three files from dist/release. GitHub supplies the source archives.
 - [ ] Review the draft and assets before publishing. Download the published files, verify both digests and repeat the Checkout comparison offline. Verify blocked and fixed CLI results using the downloaded file.
-- [ ] If hosting the optional demo, deploy only dist/index.html and check that the hosted page and release artifact have identical bytes.
+- [ ] If hosting the optional demo, deploy dist/index.html and dist/editor/index.html with directory indexes enabled. Check that the hosted editor and release artifact have identical bytes.
 
 
 ## v0.7 verification record

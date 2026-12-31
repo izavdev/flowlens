@@ -19,7 +19,10 @@ export function restoreSession(session: Session) {
   return { project, tabs, active, drafts };
 }
 
-const key = location.pathname;
+// Reuse pre-routing session keys, including deployments under a subdirectory.
+const root = location.pathname.replace(/editor(?:\/index\.html|\/)?$/, "");
+const routed = root !== location.pathname && root.endsWith("/");
+const defaultKey = routed ? root : location.pathname;
 const store = "sessions";
 
 function connect() {
@@ -36,20 +39,22 @@ function connect() {
 
 /** Compare the revision in the same transaction as the write. A stale
  * browser tab must never silently overwrite another tab's newer project. */
-export async function startSession(shared: boolean, snapshot: () => Session,
+export async function startSession(mode: "workspace" | "shared" | "preview", snapshot: () => Session,
   restore: (value: ReturnType<typeof restoreSession>) => void) {
   const status = document.querySelector<HTMLElement>("#local-note")!;
   const action = document.querySelector<HTMLButtonElement>("#clear-session")!;
   function report(text: string, error = false) {
     status.textContent = text;
+    status.title = text;
     status.classList.toggle("storage-error", error);
     document.querySelector<HTMLElement>("#storage-status")!.textContent = text;
   }
-  if (shared) {
+  if (mode !== "workspace") {
     action.hidden = true;
-    report("Shared link · Temporary workspace. Export before reloading.");
+    report(mode === "preview" ? "Live demo · Changes are temporary." : "Shared link · Temporary workspace. Export before reloading.");
     return;
   }
+  let key = defaultKey;
   let db: IDBDatabase;
   let revision: string | undefined;
   let paused = false;
@@ -98,8 +103,17 @@ export async function startSession(shared: boolean, snapshot: () => Session,
   try {
     db = await connect();
     const saved = await new Promise<{ revision: string; session: Session } | undefined>((resolve, reject) => {
-      const req = db.transaction(store).objectStore(store).get(key);
-      req.onsuccess = () => resolve(req.result);
+      const table = db.transaction(store).objectStore(store);
+      const req = table.get(key);
+      req.onsuccess = () => {
+        if (req.result !== undefined || !routed) return resolve(req.result);
+        const legacy = table.get(root + "index.html");
+        legacy.onsuccess = () => {
+          if (legacy.result !== undefined) key = root + "index.html";
+          resolve(legacy.result);
+        };
+        legacy.onerror = () => reject(legacy.error);
+      };
       req.onerror = () => reject(req.error);
     });
     if (saved !== undefined) {

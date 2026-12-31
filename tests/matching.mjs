@@ -8,7 +8,7 @@ try {
   page.setDefaultTimeout(4500);
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
-  await page.goto(new URL("../dist/index.html", import.meta.url).href);
+  await page.goto(new URL("../dist/editor/index.html", import.meta.url).href);
   await page.locator("#source-file").setInputFiles(["mmd", "dot"].map(ext =>
     fileURLToPath(new URL("../examples/parity/orders." + ext, import.meta.url))));
   await page.locator('#tabs [data-id="doc-3"]').waitFor();
