@@ -1,3 +1,4 @@
+import { showEditor } from "./editor-pane";
 import {
   compareSources, indexGraph, pathChanges, witness,
   type GraphDocument, type GraphNode, type GraphEdge, type DiffEntry, type Direction,
@@ -36,7 +37,7 @@ function warn(editor: HTMLTextAreaElement, side: string, line: number, message: 
   button.onclick = () => {
     const lines = editor.value.split("\n");
     const offset = lines.slice(0, line - 1).reduce((n, s) => n + s.length + 1, 0);
-    editor.focus();
+    showEditor(); editor.focus();
     editor.setSelectionRange(offset, offset + (lines[line - 1]?.length ?? 0));
     editor.scrollTop = Math.max(0, (line - 2) * parseFloat(getComputedStyle(editor).lineHeight));
   };

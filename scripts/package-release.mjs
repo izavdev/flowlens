@@ -10,7 +10,7 @@ const lock = JSON.parse(await readFile("package-lock.json", "utf8"));
 assert.match(version, /^\d+\.\d+\.\d+$/);
 assert.equal(lock.version, version);
 assert.equal(lock.packages[""].version, version);
-const html = await readFile("dist/index.html", "utf8");
+const html = await readFile("dist/editor/index.html", "utf8");
 assert.ok(html.includes(`<title>FlowLens v${version} `), "Rebuild after changing version");
 for (const file of ["LICENSE", "THIRD_PARTY_NOTICES.txt"]) {
   assert.ok(html.includes(await readFile(file, "utf8")), file);
@@ -29,9 +29,9 @@ await writeFile(binary, cli, { mode: 0o755 });
 assert.equal(execFileSync(process.execPath, [binary, "--version"], { encoding: "utf8" }).trim(), version);
 execFileSync(process.execPath, ["scripts/demo-review.mjs", binary], { stdio: "inherit" });
 const checksums = [];
-for (const name of [file, executable]) {
+for (const name of [file, executable, `flowlens-mcp-${version}.tgz`]) {
   const digest = createHash("sha256").update(await readFile(join(dir, name))).digest("hex");
   checksums.push(digest + "  " + name);
 }
 await writeFile(join(dir, "SHA256SUMS.txt"), checksums.join("\n") + "\n");
-console.log(`Verified release files in ${dir}: ${file}, ${executable}, SHA256SUMS.txt`);
+console.log(`Verified release files in ${dir}: ${file}, ${executable}, flowlens-mcp-${version}.tgz, SHA256SUMS.txt`);

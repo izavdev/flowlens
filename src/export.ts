@@ -29,7 +29,7 @@ export function downloadDataUrl(url: string, filename: string): void {
  * image, since Cytoscape styling is class-driven.
  */
 export function exportPng(cy: Core): void {
-  const url = cy.png({ full: true, scale: 2, bg: "#10141F" });
+  const url = cy.png({ full: true, scale: 2, bg: "#101318" });
   downloadDataUrl(url, timestampedFilename("png"));
 }
 

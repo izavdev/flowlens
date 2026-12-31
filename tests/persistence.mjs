@@ -7,7 +7,7 @@ const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL 
 try {
   const context = await browser.newContext({ offline: true });
   context.setDefaultTimeout(4500);
-  const url = new URL("../dist/index.html", import.meta.url).href;
+  const url = new URL("../dist/editor/index.html", import.meta.url).href;
   const errors = [];
   context.on("page", p => p.on("pageerror", e => errors.push(e.message)));
   const page = await context.newPage();

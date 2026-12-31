@@ -7,7 +7,7 @@ try {
   page.setDefaultTimeout(4500);
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
-  await page.goto(new URL("../dist/index.html", import.meta.url).href);
+  await page.goto(new URL("../dist/editor/index.html", import.meta.url).href);
   const src = page.locator("#src");
   const open = () => page.click("#show-entities");
   const list = page.locator("#entity-list");

@@ -7,7 +7,7 @@ import { readFile } from "node:fs/promises";
 import LZString from "lz-string";
 
 const { version } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
-const artifact = new URL("../dist/index.html", import.meta.url);
+const artifact = new URL("../dist/editor/index.html", import.meta.url);
 const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
 try {
   const context = await browser.newContext({ offline: true, reducedMotion: "reduce" });
@@ -26,25 +26,55 @@ try {
   assert.equal(await page.textContent(".wordmark small"), "v" + version);
   const demo = await readFile(new URL("../examples/checkout.mmd", import.meta.url), "utf8");
   assert.equal(await input.inputValue(), demo.trimEnd());
+  const divider = page.locator("#editor-divider");
+  const toggleEditor = page.locator("#toggle-editor");
+  const editorPane = page.locator("#editor");
+  const initialWidth = (await editorPane.boundingBox()).width;
+  await divider.press("ArrowRight");
+  await toggleEditor.click();
+  await page.reload();
+  await toggleEditor.waitFor();
+  assert.equal(await toggleEditor.getAttribute("aria-expanded"), "false");
+  assert.ok(await editorPane.isHidden());
+  await toggleEditor.click();
+  assert.equal((await editorPane.boundingBox()).width, Math.round(initialWidth) + 16);
+  await divider.dblclick();
+  assert.equal((await editorPane.boundingBox()).width, initialWidth);
+
+  const menu = async () => {
+    if (!await page.isVisible("#analysis-menu")) await page.click("#analysis");
+  };
+  const tool = async name => {
+    await menu();
+    await page.click(`[data-tool="${name}"]`);
+    await page.locator(`#${name}[open]`).waitFor();
+  };
+  await page.click("#fit");
+  const scale = await page.textContent("#scale");
+  await page.click("#zoom-in");
+  assert.notEqual(await page.textContent("#scale"), scale);
+  await page.click("#fit");
+  assert.equal(await page.textContent("#scale"), scale);
   await page.getByText("7 nodes / 7 edges", { exact: true }).waitFor();
-  await page.click("#cycles summary");
+  await tool("cycles");
   await page.click("#cycle-list button");
   assert.equal(await page.textContent("#cycle-list span"), "Queue → Retry → Queue");
-  await page.click("#finder summary");
+  await tool("finder");
   await page.fill("#route-from", "Checkout");
   await page.fill("#route-to", "Notifications");
   assert.equal(await page.textContent("#route-text"), "Checkout → Orders → Queue → Notifications");
   await page.selectOption("#route-choice", "1");
   assert.equal(await page.textContent("#route-text"), "Checkout → Orders → Queue → Retry → Notifications");
+  await menu();
   await page.click("#groups button:first-of-type");
   await page.click("#expand-all");
   await input.fill(demo.replace("    Retry -->|requeue| Queue\n", ""));
-  await page.click("#insights summary");
+  await tool("insights");
   await page.click("#insight-path button");
   assert.equal(await page.textContent("#insight-path button"), "4 hops · Checkout → Orders → Queue → Retry → Notifications");
-  await page.click("#finder summary");
+  await tool("finder");
   // The native details toggle event runs in a later task.
-  await page.locator("#insights:not([open])").waitFor();
+  await page.locator("#insights:not([open])").waitFor({ state: "attached" });
   await page.fill("#route-from", "Checkout");
   await page.fill("#route-to", "Order store");
   assert.equal(await page.textContent("#route-text"), "Checkout → Orders → Order store [DB]");
@@ -74,29 +104,32 @@ try {
   await page.click("#finder summary");
   const grouped = "flowchart LR\nsubgraph Outer\nsubgraph Inner\nA --> B\nend\nB --> C\nend\nX --> A\nX --> B\nC --> X\nB --> Y";
   await input.fill(grouped);
+  await menu();
   await page.selectOption("#groups select", "Inner");
   await page.click("#groups button:first-of-type");
   await page.selectOption("#groups select", "Outer");
   await page.click("#groups button:first-of-type");
-  await page.click("#finder summary");
+  await tool("finder");
   await page.fill("#route-from", "X");
   await page.fill("#route-to", "Y");
   assert.equal(await page.textContent("#route-text"), "X → B → Y");
+  await menu();
   await page.click("#groups button:first-of-type");
   await page.selectOption("#groups select", "Inner");
   assert.equal(await page.textContent("#groups button:first-of-type"), "Expand");
   assert.equal(await page.textContent("#route-text"), "X → B → Y");
-  await page.click("#focus summary");
+  await tool("focus");
+  await menu();
   await page.locator("#expand-all:disabled").waitFor();
   await page.selectOption("#focus-node", "B");
   await page.click("#reset-focus");
   assert.equal(await input.inputValue(), grouped);
   const parity = await readFile(new URL("../examples/parity/orders.mmd", import.meta.url), "utf8");
   await input.fill("flowchart LR\nA --- B");
-  await page.click("#cycles summary");
+  await tool("cycles");
   await page.locator("#cycles [role=status]").getByText("No directed cycles found.").waitFor();
   await input.fill("flowchart LR\nA --> B\nB --> A\nB --> C\nC --> B\nD --> D");
-  await page.click("#cycles summary");
+  await tool("cycles");
   const cycleButtons = page.locator("#cycle-list button");
   await cycleButtons.last().waitFor();
   assert.equal(await cycleButtons.count(), 2);
@@ -106,9 +139,9 @@ try {
   assert.equal(await cycleButtons.first().getAttribute("aria-pressed"), "false");
   assert.equal(await cycleButtons.last().locator("span").textContent(), "D → D");
   await input.fill(parity);
-  await page.click("#insights summary");
+  await tool("insights");
   await page.locator("#insights tbody button").first().waitFor();
-  assert.deepEqual(await page.locator("#insight-counts b").allTextContents(), ["6", "6", "2", "1", "1"]);
+  assert.deepEqual(await page.locator("#insight-counts b").allTextContents(), ["6", "7", "2", "1", "1"]);
   assert.match(await page.textContent("#insight-path"), /directed cycles/);
   assert.equal(await page.locator("#insights tbody button").first().textContent(), "Orders");
   await page.selectOption("#insights select", { label: "Cyclic group 1 (3)" });
@@ -116,7 +149,7 @@ try {
   await page.selectOption("#insights select", { label: "Isolates (1)" });
   await page.click("#insights tbody button");
   assert.match(await page.textContent("#status-trace"), /Archive/);
-  await page.click("#impact summary");
+  await tool("impact");
   await page.locator("#impact-down b").waitFor();
   assert.equal(await page.inputValue("#impact select"), "Archive");
   assert.equal(await page.textContent("#impact-down b"), "Downstream · 0 of 5 (0%)");
@@ -129,18 +162,18 @@ try {
   assert.equal(await page.textContent("#impact-route"), "Upstream · Checkout → Orders → Queue");
   await page.selectOption("#impact select", "Archive");
   assert.equal(await page.textContent("#impact-route"), "");
-  await page.click("#cycles summary");
+  await tool("cycles");
   await cycleButtons.first().click();
   assert.equal(await cycleButtons.first().locator("span").textContent(), "Billing → Orders → Queue → Billing");
   assert.equal(await cycleButtons.first().getAttribute("aria-pressed"), "true");
-  await page.click("#focus summary");
+  await tool("focus");
   await page.click('[data-mode="down"]');
   await page.selectOption("#focus-node", "Checkout");
   const focusStatus = page.locator("#focus [role=status]");
   assert.equal(await focusStatus.textContent(), "2 of 6 nodes · 1 edge");
   await page.fill("#depth", "2");
   await page.press("#depth", "Tab");
-  assert.equal(await focusStatus.textContent(), "4 of 6 nodes · 4 edges");
+  assert.equal(await focusStatus.textContent(), "4 of 6 nodes · 5 edges");
   await page.fill("#search", "Archive");
   await page.locator("#status-search").getByText("no matches").waitFor();
   await page.locator("#edge-kinds input").press("Space");
@@ -157,12 +190,13 @@ try {
   assert.equal(await input.inputValue(), parity);
   await page.press("#search", "Escape");
   await input.fill(demo.trimEnd());
-  await page.locator("#finder").waitFor();
+  await page.locator("#finder:not([hidden])").waitFor({ state: "attached" });
   const html = await readFile(artifact, "utf8");
   for (const file of ["LICENSE", "THIRD_PARTY_NOTICES.txt"]) {
     assert.ok(html.includes(await readFile(new URL("../" + file, import.meta.url), "utf8")), file);
   }
   const jsonDownload = page.waitForEvent("download");
+  await page.click('[popovertarget="exports"]');
   await page.click("#export-json");
   const jsonFile = await jsonDownload;
   assert.match(jsonFile.suggestedFilename(), /[.]json$/);
@@ -183,6 +217,7 @@ try {
   await picker.setInputFiles(fileURLToPath(new URL("../examples/orders.dot", import.meta.url)));
   await page.getByText("4 nodes / 3 edges", { exact: true }).waitFor();
   const dotDownload = page.waitForEvent("download");
+  await page.click('[popovertarget="exports"]');
   await page.click("#export-json");
   const dotGraph = JSON.parse(await readFile(await (await dotDownload).path(), "utf8"));
   assert.equal(dotGraph.meta.sourceFormat, "dot");
@@ -199,12 +234,16 @@ try {
   assert.ok(await page.isDisabled("#export-json"));
   await picker.setInputFiles({ name: "graph.json", mimeType: "application/json", buffer: Buffer.from(json) });
   await page.waitForFunction(() => document.querySelector("#src").value.startsWith("{"));
+  await page.click('[popovertarget="exports"]');
   await page.locator("#export-json:enabled").waitFor();
+  await page.keyboard.press("Escape");
   assert.equal(await input.inputValue(), json);
   assert.equal(await page.getAttribute("#warn-chip", "aria-expanded"), "false");
   assert.equal(await page.textContent("#warnings-panel"), "");
   await page.click("#compare");
+  await page.click('[popovertarget="exports"]');
   assert.equal(await page.isVisible("#export-json"), false);
+  await page.keyboard.press("Escape");
   await page.fill("#after", demo.replace("flowchart LR", "flowchart TB"));
   await page.waitForFunction(() => document.querySelector("#dir-chip").textContent === "TB");
   await page.locator("#changes").getByText(/No structural changes/).waitFor();
@@ -213,7 +252,9 @@ try {
   await page.locator("#empty-state").filter({ hasText: /Unsupported IGM/ }).waitFor();
   assert.ok(await page.isDisabled("#export-json"));
   await input.fill(demo.trimEnd());
+  await page.click('[popovertarget="exports"]');
   await page.locator("#export-json:enabled").waitFor();
+  await page.keyboard.press("Escape");
   await page.click("#compare");
   assert.equal(await page.isVisible("#share"), false);
   const after = page.locator("#after");
@@ -280,6 +321,7 @@ try {
   assert.equal(await page.textContent("#status-trace"), "");
   await page.press("#search", "Escape");
   const download = page.waitForEvent("download");
+  await page.click('[popovertarget="exports"]');
   await page.click("#export-png");
   const png = await readFile(await (await download).path());
   assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
@@ -321,7 +363,8 @@ try {
   assert.equal(page.url(), url);
   // Narrow-screen keyboard flow with reduced motion and an active filter during edits.
   await page.setViewportSize({ width: 360, height: 740 });
-  await page.locator("#focus summary").focus();
+  await page.locator("#analysis").press("Enter");
+  await page.locator('[data-tool="focus"]').focus();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
   assert.ok(await page.locator("#focus-node:focus-visible").count());
@@ -329,13 +372,15 @@ try {
   await page.locator("#edge-kinds input").press("Space");
   assert.match(await focusStatus.textContent(), /1 of 3/);
   await input.fill(parity);
-  await page.locator("#focus").waitFor();
+  await page.locator("#focus:not([hidden])").waitFor({ state: "attached" });
   assert.equal(await page.locator("#focus").evaluate(el => el.open), false);
   assert.ok(await page.isChecked("#edge-kinds input"));
+  await page.locator("#direction").press("Space");
   await page.locator('[data-mode="down"]').press("Space");
   assert.equal(await page.getAttribute('[data-mode="down"]', "aria-pressed"), "true");
   assert.equal(await page.locator('.trace-modes [aria-pressed="true"]').count(), 1);
-  await page.locator("#insights summary").press("Enter");
+  await page.locator("#analysis").press("Enter");
+  await page.locator('[data-tool="insights"]').press("Enter");
   await page.locator("#insights tbody button").first().waitFor();
   assert.ok((await page.locator("#cy").boundingBox()).height >= 200);
   assert.ok(await page.evaluate(() => {
@@ -345,7 +390,7 @@ try {
         .every(el => el.scrollWidth <= el.clientWidth + 1);
   }));
   await page.locator("#insights select").press("Escape");
-  assert.ok(await page.locator("#insights summary:focus").count());
+  assert.ok(await page.locator("#analysis:focus").count());
   assert.deepEqual(errors, []);
   console.log("Offline exploration, DOT, IGM JSON, mixed comparison, PNG and sharing passed");
 } finally {

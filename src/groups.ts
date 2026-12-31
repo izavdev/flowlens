@@ -112,5 +112,6 @@ export function initGroups(cy: Core) {
     buttons();
   }
   return { load, change, reset, target: (id: string) => owners.get(id) ?? id,
+    get folded() { return [...collapsed]; },
     get active() { return collapsed.size > 0; } };
 }

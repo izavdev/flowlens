@@ -20,6 +20,6 @@ steps:
     displayName: Install Chromium
   - script: npm run test:browser
     displayName: Exercise the offline HTML
-  - publish: dist/index.html
+  - publish: dist/editor/index.html
     artifact: flowlens-html
     displayName: Save verified standalone explorer
