@@ -1,3 +1,4 @@
+import { showEditor } from "./editor-pane";
 import { initSearchPanel } from "./search-panel";
 import type { SourceTarget } from "./lens-panel";
 import { initEntityPanel } from "./entity-panel";
@@ -85,7 +86,7 @@ export function initWorkspace<View>(initial: string, shared: boolean, editor: HT
       const n = item.line - 1;
       if (!Number.isInteger(n) || n < 0 || n >= lines.length) return;
       const start = lines.slice(0, n).reduce((pos, line) => pos + line.length + 1, 0);
-      editor.focus();
+      showEditor(); editor.focus();
       editor.setSelectionRange(start, start + lines[n].length);
       editor.scrollTop = Math.max(0, n * parseFloat(getComputedStyle(editor).lineHeight) - editor.clientHeight / 2);
     }
@@ -94,7 +95,7 @@ export function initWorkspace<View>(initial: string, shared: boolean, editor: HT
   initEntityPanel(current, visit, changed);
   initSearchPanel(current, hit => {
     visit(hit);
-    editor.focus();
+    showEditor(); editor.focus();
   });
 
   function replace(next: Workspace, tabs: string[], selected: string | null, after: Session["drafts"]) {
@@ -175,7 +176,7 @@ export function initWorkspace<View>(initial: string, shared: boolean, editor: HT
       const { id, name } = entry.document;
       const title = label(entry, duplicates);
       const row = document.createElement("div");
-      const item = button(title, () => { switchTo(id); editor.focus(); });
+      const item = button(title, () => { switchTo(id); showEditor(); editor.focus(); });
       item.setAttribute("aria-current", String(id === active));
       const rename = button("Rename", () => {
         const next = prompt("Document name", name)?.trim();
@@ -231,7 +232,7 @@ export function initWorkspace<View>(initial: string, shared: boolean, editor: HT
     const name = prompt("New document name", "Untitled.mmd")?.trim();
     if (!name) return;
     switchTo(project.add({ name, source: "" }).document.id);
-    editor.focus();
+    showEditor(); editor.focus();
   }
   document.querySelector("#show-files")!.addEventListener("click", () => { save(); drawer.showModal(); });
   document.querySelectorAll(".new-document").forEach(b => b.addEventListener("click", create));

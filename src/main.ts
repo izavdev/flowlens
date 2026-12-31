@@ -1,4 +1,7 @@
-import { startSession } from "./session";
+import { initEditorControls } from "./editor-controls";
+import { initEditorPane, showEditor } from "./editor-pane";
+import { appendPreview, clearHomePreview, enablePreview, receivePreview, saveForHome } from "./preview";
+import { startSession, type Session } from "./session";
 import { initWorkspace } from "./workspace-ui";
 import { initImpact } from "./impact-panel";
 import { initInsights } from "./insights";
@@ -17,6 +20,8 @@ import { findMatches } from "./search";
 import { exportPng, exportJson } from "./export";
 
 const cy = cytoscape({ container: document.getElementById("cy"), style: buildStyle(), wheelSensitivity: 0.25 });
+
+const controls = initEditorControls(cy);
 
 const els = {
   src: document.getElementById("src") as HTMLTextAreaElement,
@@ -120,7 +125,28 @@ function highlightIds(ids: Set<string>) {
   emphasize(cy.elements().filter(el => ids.has(el.id())));
 }
 
-new ResizeObserver(() => cy.resize()).observe(document.getElementById("cy")!);
+const preview = new URLSearchParams(location.search).get("preview") === "1";
+const home = document.querySelector<HTMLAnchorElement>(".wordmark")!;
+// Downloaded standalone copies have no adjacent landing page.
+if (/\/editor(?:\/index\.html|\/)?$/.test(location.pathname)) {
+  home.href = location.protocol === "file:" ? "../index.html" : location.pathname.replace(/editor(?:\/index\.html|\/)?$/, "");
+  if (preview && window !== window.top) {
+    home.target = "_top";
+    home.hash = "top";
+  }
+}
+initEditorPane(!preview);
+const canvas = document.getElementById("cy")!;
+let canvasWidth = canvas.clientWidth;
+new ResizeObserver(() => {
+  const width = canvas.clientWidth;
+  cy.resize();
+  // Keep the same point in view while dragging the source divider.
+  if (width && canvasWidth && width !== canvasWidth) {
+    cy.panBy({ x: (width - canvasWidth) / 2, y: 0 });
+  }
+  canvasWidth = width;
+}).observe(canvas);
 
 // Reuse manually adjusted positions and viewport for edits that leave the union intact.
 function layoutKey(doc: GraphDocument) {
@@ -224,6 +250,7 @@ function applyTrace(id: string) {
   finder.reset();
   cycles.reset();
   tracedId = id;
+  controls.trace(true);
   if (pair) {
     cy.elements().removeClass("traced dimmed");
     node.addClass("traced");
@@ -256,6 +283,7 @@ function emphasize(flow: cytoscape.CollectionReturnValue) {
 function clearTrace() {
   cycles.reset();
   tracedId = null;
+  controls.trace(false);
   if (pair) showPaths(pair, "", traceMode);
   cy.elements().removeClass("dimmed traced");
   els.traceStatus.textContent = "";
@@ -348,7 +376,7 @@ for (const panel of document.querySelectorAll<HTMLDetailsElement>(".canvas-pane 
     if (event.key !== "Escape" || !panel.open) return;
     event.preventDefault();
     panel.open = false;
-    panel.querySelector("summary")!.focus();
+    document.getElementById("analysis")!.focus();
   });
 }
 els.warnPanel.addEventListener("keydown", event => {
@@ -360,7 +388,7 @@ els.warnPanel.addEventListener("keydown", event => {
 els.warnChip.addEventListener("click", () => {
   const open = els.warnPanel.classList.toggle("open");
   els.warnChip.setAttribute("aria-expanded", String(open));
-  if (open) els.warnPanel.focus();
+  if (open) { showEditor(); els.warnPanel.focus(); }
 });
 els.fit.addEventListener("click", () =>
   cy.fit(focus.panel.open || groups.active ? cy.elements(":visible") : (lastDoc ? sequenceFitBounds(lastDoc) : undefined) as unknown as cytoscape.CollectionArgument, 40)
@@ -408,9 +436,11 @@ interface View {
 const views = new Map<string, View>();
 const drafts = new Map<string, string>();
 
-function saveView(id: string) {
-  focus.reset();
-  groups.reset();
+function saveView(id: string, switching = true) {
+  if (switching) {
+    focus.reset();
+    groups.reset();
+  }
   cy.stop(true);
   const positions = new Map<string, cytoscape.Position>();
   cy.nodes().not(":parent").forEach(n => { positions.set(n.id(), { ...n.position() }); });
@@ -471,13 +501,17 @@ const workspace = initWorkspace(els.src.value, shared, els.src, leave, (id, save
 }, drafts, () => autosave?.());
 
 function setComparison(enabled: boolean) {
+  if (enabled) showEditor();
   comparing = enabled;
   document.body.classList.toggle("comparing", comparing);
   compare.setAttribute("aria-pressed", String(comparing));
-  compare.textContent = comparing ? "Exit compare" : "Compare";
+  compare.title = comparing ? "Exit compare" : "Compare";
+  compare.setAttribute("aria-label", compare.title);
+  compare.querySelector("span")!.textContent = compare.title;
   const label = comparing ? "Before" : "Mermaid, DOT or IGM JSON";
   document.getElementById("src-label")!.textContent = label;
   els.src.setAttribute("aria-label", label);
+  canvasWidth = canvas.clientWidth;
   cy.resize();
 }
 
@@ -504,6 +538,7 @@ for (const editor of [els.src, after]) editor.addEventListener("input", () => {
   autosave?.();
   fileError.hidden = true;
   jsonExport.disabled = true;
+  groups.load();
   impactPanel.load(false);
   insights.load(false);
   cycles.load(false);
@@ -518,13 +553,76 @@ for (const editor of [els.src, after]) editor.addEventListener("input", () => {
 // during Cytoscape's first paint can invalidate its in-flight element set.
 let restoredSession = false;
 document.body.inert = true;
-startSession(shared, () => {
+function snapshot(): Session {
   if (workspace.active && initialized) drafts.set(workspace.active, after.value);
   return { ...workspace.snapshot(), drafts: [...drafts] };
-}, restored => {
+}
+
+function capturePreview(activeOnly = false) {
+  if (workspace.active && !comparing) saveView(workspace.active, false);
+  const pane = document.getElementById("editor")!;
+  return {
+    comparing, folded: groups.folded, canvas: [cy.width(), cy.height()],
+    width: pane.style.getPropertyValue("--editor-width"), hidden: pane.hidden,
+    views: Array.from(views, ([id, view]) => [id, { ...view, positions: [...view.positions] }] as const)
+      .filter(([id]) => !activeOnly || id === workspace.active),
+  };
+}
+
+function continuePreview() {
+  const transfer = receivePreview<ReturnType<typeof capturePreview>>(preview);
+  if (!transfer) return;
+  const { session, remap } = appendPreview(restoredSession ? snapshot() : undefined, transfer.incoming, transfer.source);
+  const { view } = transfer;
+  const pane = document.getElementById("editor")!;
+  pane.style.setProperty("--editor-width", view.width);
+  if (pane.hidden !== view.hidden) document.getElementById("toggle-editor")!.click();
+  workspace.replace(session.project, session.tabs, session.active, session.drafts);
+  for (const [id, saved] of view.views) {
+    views.set(remap(id), { ...saved, positions: new Map(saved.positions) });
+  }
+  const activeView = session.active && views.get(session.active);
+  if (activeView && !view.comparing) {
+    activeView.pan.x += (cy.width() - view.canvas[0]) / 2;
+    activeView.pan.y += (cy.height() - view.canvas[1]) / 2;
+  }
+  restoreView(session.active);
+  if (view.comparing && session.active) compare.click();
+  else for (const id of view.folded) {
+    if (cy.getElementById(id).data("kind") === "container") groups.change(id);
+  }
+  canvasWidth = canvas.clientWidth;
+  transfer.finish();
+  return transfer;
+}
+
+startSession(preview ? "preview" : shared ? "shared" : "workspace", snapshot, restored => {
   workspace.replace(restored.project, restored.tabs, restored.active, restored.drafts);
   restoredSession = true;
 }).then(save => {
   if (!restoredSession) render();
+  const continued = !shared ? continuePreview() : undefined;
+  if (preview && !shared) {
+    if (!continued) applyTrace("Orders");
+    enablePreview(snapshot, capturePreview, continued?.source);
+    window.addEventListener("pageshow", event => {
+      if (event.persisted) location.reload();
+    });
+    // Let visitors scroll past the canvas until they interact with it.
+    cy.userZoomingEnabled(false);
+    canvas.addEventListener("pointerdown", () => cy.userZoomingEnabled(true), { once: true });
+  }
+  if (!preview && home.hasAttribute("href") && window === window.top) {
+    clearHomePreview();
+    // pagehide also covers browser Back and captures text before the parser runs.
+    window.addEventListener("pagehide", () => {
+      try {
+        saveForHome(snapshot(), capturePreview(true), !shared);
+      } catch {
+        clearHomePreview();
+      }
+    });
+  }
   autosave = save;
+  if (continued) autosave?.();
 }).finally(() => { document.body.inert = false; });

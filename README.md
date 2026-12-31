@@ -37,7 +37,11 @@ Open FlowLens and import [Service review](examples/service-review.flowlens.json)
 
 ## Work with several documents
 
-Build from source to try the local workspace. Select **Open files** or drop multiple Mermaid (.mmd, .mermaid, .txt), directed DOT (.dot, .gv) and IGM JSON files onto the page. Each opens in its own tab. Invalid diagrams stay editable. **+ New** creates a blank document. **Files** lists open and closed documents and lets you rename or delete them. Closing a tab keeps its draft. Deletion requires confirmation.
+The workspace toolbar sits on the left on desktop and below the canvas on phones. **Find** searches the workspace. **Search nodes** filters matches in the current diagram. Drag the source divider or use its arrow keys to resize it. Double-click to reset the width. The chevron hides and restores the source. The browser remembers the width and visibility when local storage is available.
+
+Select a node to reveal trace directions, or use the double arrow below the graph. Use **+**, **−** and **Fit graph** to adjust the view. Choose **Export** for a PNG image or IGM JSON. The workspace backup lives under **Files**.
+
+Select **Import** or drop multiple Mermaid (.mmd, .mermaid, .txt), directed DOT (.dot, .gv) and IGM JSON files onto the page. Each opens in its own tab. Invalid diagrams stay editable. **New** creates a blank document. **Files** lists open and closed documents and lets you rename or delete them. Closing a tab keeps its draft. Deletion requires confirmation.
 
 Switch tabs to return to a selection, search, node positions and camera. Changing the graph structure can trigger a fresh layout. **Compare** uses the active source as Before. **Copy from…** copies another document into the separate After draft. Editing After leaves that file unchanged. Switching documents exits comparison and keeps each document’s After draft.
 
@@ -110,27 +114,27 @@ flowchart LR
   Orders --> Queue
 ```
 
-1. Open **Path Finder**, choose **Checkout** and **Notifications**, then select **Alternative 1**. The extra hop passes through Retry.
-2. Open **Cycle Detection** and select the group to highlight Queue → Retry → Queue.
-3. Open **Impact Analysis**, select **Queue** and choose **Checkout** under Upstream to trace the path into the queue.
+1. Open **Analysis → Path Finder**, choose **Checkout** and **Notifications**, then select **Alternative 1**. The extra hop passes through Retry.
+2. Open **Analysis → Cycle Detection** and select the group to highlight Queue → Retry → Queue.
+3. Open **Analysis → Impact Analysis**, select **Queue** and choose **Checkout** under Upstream to trace the path into the queue.
 
 Tracing follows arrows. A route in a diagram alone cannot establish a runtime dependency.
 
 ## Find a path
 
-Open **Path Finder** above a single flow graph. Enter **Checkout** and **Notifications** to highlight three hops through Orders and Queue. Type an ID or a unique label. Use the list to distinguish duplicate labels by ID. Swap the endpoints to check the reverse direction.
+Open **Analysis → Path Finder** above a single flow graph. Enter **Checkout** and **Notifications** to highlight three hops through Orders and Queue. Type an ID or a unique label. Use the list to distinguish duplicate labels by ID. Swap the endpoints to check the reverse direction.
 
 The shortest route counts edges. The route menu offers up to three loopless alternatives. A limited search can miss alternatives without affecting the shortest route. **Copy path** copies the selected node sequence. Editing the diagram clears the route.
 
 ## Focus on a neighborhood
 
-Open **Focus Mode** on a flow graph. Pick a node from the list or click it on the canvas. Select **downstream** and set depth to 1 for immediate successors, or 0 for the selected node alone. Uncheck edge types to exclude them from traversal and display. Search covers visible nodes while focused.
+Open **Analysis → Focus Mode** on a flow graph. Pick a node from the list or click it on the canvas. Select **downstream** and set depth to 1 for immediate successors, or 0 for the selected node alone. Uncheck edge types to exclude them from traversal and display. Search covers visible nodes while focused.
 
 Try **Checkout** at depth 2 in [the orders example](examples/parity/orders.mmd). Orders, Queue and Audit appear alongside Checkout. **Reset focus** restores the full graph, node positions and camera without changing the source. Opening Path Finder also exits focus.
 
 ## Collapse and expand groups
 
-Try [nested groups](examples/groups.mmd). Click a group boundary or choose a group and press **Collapse**. The double outline shows a collapsed group and its node count. Boundary edges of the same type and direction are bundled. Hover a bundle to see original edge IDs. Choose **Checkout** → **Receipt** in Path Finder to trace through the group.
+Try [nested groups](examples/groups.mmd). Click a group boundary or choose a group in **Analysis** and press **Collapse**. The double outline shows a collapsed group and its node count. Boundary edges of the same type and direction are bundled. Hover a bundle to see original edge IDs. Choose **Checkout** → **Receipt** in Path Finder to trace through the group.
 
 Click the collapsed group to expand it. Nested groups remember their state. **Expand all** restores the complete drawing. Entering Focus Mode, editing the source or switching to comparison clears folding. JSON exports and path calculations always use the original graph.
 
@@ -138,25 +142,25 @@ Click the collapsed group to expand it. Nested groups remember their state. **Ex
 
 ![Delivery retry loop in the built-in example](docs/cycles.png)
 
-Paste [the orders example](examples/parity/orders.mmd), open **Cycle Detection** and select the group to highlight Billing → Orders → Queue → Billing. Select it again to clear. The panel lists member IDs for each strongly connected group containing a directed cycle. It shows one example route per group. Several cycles can share a group, and the example can cover a subset of its members.
+Paste [the orders example](examples/parity/orders.mmd), open **Analysis → Cycle Detection** and select the group to highlight Billing → Orders → Queue → Billing. Select it again to clear. The panel lists member IDs for each strongly connected group containing a directed cycle. It shows one example route per group. Several cycles can share a group, and the example can cover a subset of its members.
 
 Analysis uses the full imported flow graph, including folded nodes. Directed self-loops count. Undirected edges are excluded. Opening Cycle Detection exits Focus Mode and Path Finder.
 
 ## Explore Graph Insights
 
-In the Checkout example, delete the line `Retry -->|requeue| Queue` to break the cycle. Open **Graph Insights** and select the four-hop longest path to highlight Checkout → Orders → Queue → Retry → Notifications. Longest paths count edges and require a directed acyclic graph. A graph with tied longest paths shows one of them.
+In the Checkout example, delete the line `Retry -->|requeue| Queue` to break the cycle. Open **Analysis → Graph Insights** and select the four-hop longest path to highlight Checkout → Orders → Queue → Retry → Notifications. Longest paths count edges and require a directed acyclic graph. A graph with tied longest paths shows one of them.
 
 Try [the orders example](examples/parity/orders.mmd) for six nodes, six edges, two weak components, one isolate and one cyclic group. Filter **Degree ranking** to **Isolates** and select Archive to center and trace it. The filter changes the table only. Counts include folded nodes and exclude containers. Each parallel edge contributes separately, each self-loop contributes two ends, and undirected edges count once at each endpoint. Ties sort by ID.
 
 ## Inspect reachability with Impact Analysis
 
-Open **Impact Analysis** and select Queue in [the orders example](examples/parity/orders.mmd). Downstream, Audit and Billing are one hop away. Orders is reachable via Billing. Select Orders to highlight Queue → Billing → Orders. Select Checkout upstream to see Checkout → Orders → Queue.
+Open **Analysis → Impact Analysis** and select Queue in [the orders example](examples/parity/orders.mmd). Downstream, Audit and Billing are one hop away. Orders is reachable via Billing. Select Orders to highlight Queue → Billing → Orders. Select Checkout upstream to see Checkout → Orders → Queue.
 
 Each direction counts unique reachable nodes among all other non-container nodes in the full graph. A cycle never adds the starting node. A node reachable both ways can appear in both lists. Direct means one hop, indirect means the shortest path takes at least two. A lone node shows 0 of 0 (0%). The diagram describes possible paths. It cannot predict failures or simulate removing a service.
 
 ## Keyboard navigation and small screens
 
-Use Tab to move between tools and Enter or Space to open a panel. Escape closes a panel and returns focus to its heading. Use the node selectors in Focus Mode and Impact Analysis to explore without clicking the canvas. Open import warnings to read the affected lines and press Escape to return to the warning button.
+Use Tab to move between tools and Enter or Space to open a panel. Escape closes a panel and returns focus to **Analysis**. Use the node selectors in Focus Mode and Impact Analysis to explore without clicking the canvas. Open import warnings to read the affected lines and press Escape to return to the warning button.
 
 On narrow screens the tools use two columns. Scroll the workspace to reach the canvas below an open panel. See [performance measurements](docs/performance.md) for the benchmark and test conditions.
 
@@ -178,17 +182,17 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. To make a standalone copy, run `npm run build` and open `dist/index.html` directly in a browser. That single file contains the viewer and license notices and works offline. Installing dependencies requires network access or a populated npm cache.
+Open the local URL printed by Vite for the landing page or go to `/editor` for the workspace. To make a standalone copy, run `npm run build` and open `dist/editor/index.html` directly in a browser. That single file contains the viewer and license notices and works offline. Installing dependencies requires network access or a populated npm cache.
 
 ## Explore a Graphviz digraph
 
-Paste the [Orders example](examples/orders.dot) or select **Open files** and choose a .dot or .gv file. Select Checkout, then **downstream**. In **Compare**, add `Queue -> Billing;` before the closing brace in After to see a new route from Checkout.
+Paste the [Orders example](examples/orders.dot) or select **Import** and choose a .dot or .gv file. Select Checkout, then **downstream**. In **Compare**, add `Queue -> Billing;` before the closing brace in After to see a new route from Checkout.
 
 The [DOT importer](docs/importers.md#directed-dot) reads directed graphs, quoted IDs, edge chains and simple labels. It warns about unsupported constructs. Check the warning lines before drawing conclusions about reachability.
 
 ## Open and export IGM JSON
 
-Choose **Export JSON** to save the graph, or **Open files** to add a saved graph in a new tab. You can also paste JSON into either comparison pane. Try the [minimal example](examples/checkout.igm.json) and [round-trip guide](docs/igm-json.md). The [versioned schema](schemas/igm-1.1.schema.json) ships inside the offline viewer.
+Choose **Export → Export JSON** to save the graph, or **Import** to add a saved graph in a new tab. You can also paste JSON into either comparison pane. Try the [minimal example](examples/checkout.igm.json) and [round-trip guide](docs/igm-json.md). The [versioned schema](schemas/igm-1.1.schema.json) ships inside the offline viewer.
 
 ## Save and share
 

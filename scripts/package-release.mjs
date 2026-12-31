@@ -10,7 +10,7 @@ const lock = JSON.parse(await readFile("package-lock.json", "utf8"));
 assert.match(version, /^\d+\.\d+\.\d+$/);
 assert.equal(lock.version, version);
 assert.equal(lock.packages[""].version, version);
-const html = await readFile("dist/index.html", "utf8");
+const html = await readFile("dist/editor/index.html", "utf8");
 assert.ok(html.includes(`<title>FlowLens v${version} `), "Rebuild after changing version");
 for (const file of ["LICENSE", "THIRD_PARTY_NOTICES.txt"]) {
   assert.ok(html.includes(await readFile(file, "utf8")), file);

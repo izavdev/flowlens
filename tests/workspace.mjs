@@ -8,7 +8,7 @@ try {
   page.setDefaultTimeout(4000);
   const errors = [];
   page.on("pageerror", e => errors.push(e.stack ?? e.message));
-  await page.goto(new URL("../dist/index.html", import.meta.url).href);
+  await page.goto(new URL("../dist/editor/index.html", import.meta.url).href);
   const src = page.locator("#src");
   const tab = id => page.locator('#tabs [data-id="doc-' + id + '"] button:first-child');
   const close = id => page.locator('#tabs [data-id="doc-' + id + '"] button:last-child').click();

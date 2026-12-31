@@ -21,7 +21,7 @@
     "mcp": "node mcp/server.mjs",
     "test:mcp": "npm run build:core && node tests/mcp.mjs && node tests/mcp-evidence.mjs",
     "build": "vite build",
-    "test:browser": "node tests/browser.mjs && node tests/workspace.mjs && node tests/persistence.mjs && node tests/entities.mjs && node tests/matching.mjs && node tests/lens.mjs && node tests/global-search.mjs && node tests/workspace-insights.mjs && node tests/workspace-release.mjs",
+    "test:browser": "node tests/browser.mjs && node tests/workspace.mjs && node tests/persistence.mjs && node tests/entities.mjs && node tests/matching.mjs && node tests/lens.mjs && node tests/global-search.mjs && node tests/workspace-insights.mjs && node tests/workspace-release.mjs && node tests/landing.mjs",
     "benchmark": "node scripts/benchmark.mjs",
     "benchmark:workspace": "node --import tsx scripts/benchmark-workspace.mjs",
     "preview": "vite preview",
