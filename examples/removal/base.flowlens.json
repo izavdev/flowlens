@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "1.1",
+  "name": "Checkout review",
+  "id": "checkout",
+  "nextDocumentNumber": 5,
+  "documents": [
+    {
+      "id": "doc-1",
+      "name": "checkout.mmd",
+      "source": "flowchart LR\nCheckout --> PaymentService\nPaymentService --> Billing"
+    },
+    {
+      "id": "doc-2",
+      "name": "fallback.mmd",
+      "source": "flowchart LR\nCheckout --> Pay\nPay --> Billing\nCheckout --> Backup\nBackup --> Billing"
+    },
+    {
+      "id": "doc-3",
+      "name": "legacy.mmd",
+      "source": "flowchart LR\nLegacy --> PaymentService"
+    },
+    {
+      "id": "doc-4",
+      "name": "inventory.mmd",
+      "source": "erDiagram\nITEM ||--o{ LINE : contains"
+    }
+  ],
+  "matching": [
+    {
+      "type": "confirm",
+      "left": ["doc-1", "PaymentService", "node", "PaymentService", "flow"],
+      "right": ["doc-2", "Pay", "node", "Pay", "flow"]
+    },
+    {
+      "type": "reject",
+      "left": ["doc-1", "PaymentService", "node", "PaymentService", "flow"],
+      "right": ["doc-3", "PaymentService", "node", "PaymentService", "flow"]
+    }
+  ]
+}

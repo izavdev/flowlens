@@ -1,5 +1,7 @@
 # Local MCP evidence
 
+For a clean install, use the [packed server and removal walkthrough](mcp-install.md).
+
 Use Node.js 24, run `npm ci` and `npm run build:core` in the FlowLens checkout, then have your MCP client launch Node directly. Rebuild Core after the viewer build clears `dist/`. For example, a client accepting `mcpServers` entries can use this configuration with absolute paths adjusted to your machine.
 
 ```json
